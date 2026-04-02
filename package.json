@@ -1,0 +1,25 @@
+{
+  "name": "test-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "自然言語でWebテスト自動化を操作するブラウザ補助ツール",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "dev:backend": "npm run dev --workspace=backend",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "clean": "rm -rf node_modules frontend/node_modules backend/node_modules frontend/.next"
+  },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
