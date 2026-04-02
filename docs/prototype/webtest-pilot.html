@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebTest Pilot</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;600;700;800&display=swap');
+
+:root {
+  --bg-base: #0a0c0f;
+  --bg-panel: #0f1217;
+  --bg-surface: #161b24;
+  --bg-hover: #1e2535;
+  --bg-active: #243044;
+  --border: #1e2a3a;
+  --border-bright: #2a3a52;
+  --accent: #00d4ff;
+  --accent-dim: #0099bb;
+  --accent-glow: rgba(0,212,255,0.12);
+  --green: #00ff88;
+  --green-dim: #00cc6a;
+  --yellow: #ffd166;
+  --red: #ff5577;
+  --purple: #b57cf8;
+  --text-primary: #e8edf5;
+  --text-secondary: #6b7fa3;
+  --text-muted: #3d4f6a;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Syne', sans-serif;
+  --radius: 6px;
+  --scrollbar-w: 5px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+/* ─── Scrollbars ─── */
+::-webkit-scrollbar { width: var(--scrollbar-w); height: var(--scrollbar-w); }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+
+/* ─── App Shell ─── */
+#app {
+  display: grid;
+  grid-template-rows: 42px 1fr;
+  height: 100vh;
+  gap: 0;
+}
+
+/* ─── Header ─── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
+}
+
+.logo-icon {
+  width: 22px; height: 22px;
+  background: var(--accent);
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  color: #000;
+  font-weight: 700;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: all 0.3s;
+}
+.status-dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.status-dot.working { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); animation: pulse 1s infinite; }
+.status-dot.error { background: var(--red); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border-bright);
+  color: var(--text-secondary);
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex; align-items: center; gap: 5px;
+}
+.btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+
+/* ─── Main Layout ─── */
+.main-layout {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ─── Panel Base ─── */
+.panel {
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ─── LEFT PANE ─── */
+.left-pane {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  min-height: 0;
+}
+
+/* Chat Area */
+.chat-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.msg {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 90%;
+  animation: msgIn 0.2s ease;
+}
+@keyframes msgIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.assistant { align-self: flex-start; align-items: flex-start; }
+
+.msg-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.msg-bubble {
+  padding: 8px 12px;
+  border-radius: 8px;
+  line-height: 1.55;
+  font-size: 12px;
+}
+
+.msg.user .msg-bubble {
+  background: var(--bg-active);
+  border: 1px solid var(--border-bright);
+  color: var(--text-primary);
+  border-bottom-right-radius: 2px;
+}
+
+.msg.assistant .msg-bubble {
+  background: var(--accent-glow);
+  border: 1px solid rgba(0,212,255,0.2);
+  color: var(--text-primary);
+  border-bottom-left-radius: 2px;
+}
+
+.msg.assistant .msg-bubble code {
+  background: var(--bg-surface);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+  color: var(--green);
+}
+
+.typing-indicator {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--accent-glow);
+  border: 1px solid rgba(0,212,255,0.2);
+  border-radius: 8px;
+  width: fit-content;
+}
+.typing-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: bounce 1.2s infinite;
+}
+.typing-dot:nth-child(2){animation-delay:.2s}
+.typing-dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Chat Input */
+.chat-input-area {
+  padding: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.chat-input {
+  flex: 1;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 8px 10px;
+  resize: none;
+  min-height: 36px;
+  max-height: 120px;
+  line-height: 1.5;
+  transition: border-color 0.15s;
+  outline: none;
+}
+.chat-input:focus { border-color: var(--accent); }
+.chat-input::placeholder { color: var(--text-muted); }
+
+.send-btn {
+  width: 36px; height: 36px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  color: #000;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.send-btn:hover { background: #00eeff; transform: scale(1.05); }
+.send-btn:active { transform: scale(0.97); }
+.send-btn:disabled { background: var(--text-muted); cursor: not-allowed; transform: none; }
+
+/* ─── Screenshot Panel ─── */
+.screenshot-panel {
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+.screenshot-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+.screenshot-header:hover { background: var(--bg-hover); }
+
+.hamburger {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 16px;
+}
+.hamburger span {
+  display: block;
+  height: 1.5px;
+  background: var(--text-secondary);
+  border-radius: 2px;
+  transition: all 0.2s;
+}
+.hamburger.open span:nth-child(1) { transform: rotate(45deg) translate(3px,3px); }
+.hamburger.open span:nth-child(2) { opacity: 0; }
+.hamburger.open span:nth-child(3) { transform: rotate(-45deg) translate(3px,-3px); }
+
+.screenshot-header-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.screenshot-count {
+  font-size: 10px;
+  background: var(--bg-active);
+  color: var(--accent);
+  padding: 2px 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(0,212,255,0.2);
+}
+
+/* Screenshot Drawer */
+.screenshot-drawer {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.25s ease;
+  border-bottom: 1px solid transparent;
+}
+.screenshot-drawer.open {
+  max-height: 180px;
+  border-bottom-color: var(--border);
+}
+
+.screenshot-list {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  max-height: 180px;
+}
+
+.screenshot-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 0.12s;
+  border: 1px solid transparent;
+}
+.screenshot-item:hover { background: var(--bg-hover); }
+.screenshot-item.selected { background: var(--accent-glow); border-color: rgba(0,212,255,0.2); }
+
+.ss-thumb {
+  width: 40px; height: 26px;
+  background: var(--bg-surface);
+  border-radius: 3px;
+  border: 1px solid var(--border-bright);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+.ss-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.ss-info { flex: 1; min-width: 0; }
+.ss-title { font-size: 11px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-meta { font-size: 10px; color: var(--text-muted); }
+
+.ss-delete {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1;
+  transition: color 0.15s;
+}
+.ss-delete:hover { color: var(--red); }
+
+/* Screenshot Viewer */
+.screenshot-viewer {
+  flex: 1;
+  min-height: 180px;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-base);
+  background-image: radial-gradient(circle, var(--bg-surface) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.viewer-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.viewer-empty-icon { font-size: 28px; opacity: 0.3; }
+
+.viewer-image-wrap {
+  position: absolute;
+  cursor: grab;
+  transform-origin: center center;
+  user-select: none;
+}
+.viewer-image-wrap:active { cursor: grabbing; }
+.viewer-image-wrap img { display: block; border: 1px solid var(--border-bright); border-radius: 3px; }
+
+.viewer-controls {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  background: rgba(10,12,15,0.85);
+  backdrop-filter: blur(8px);
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border-bright);
+}
+
+.viewer-btn {
+  width: 26px; height: 26px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.12s;
+  font-family: var(--mono);
+}
+.viewer-btn:hover { background: var(--bg-hover); color: var(--accent); border-color: var(--accent); }
+
+.viewer-info {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+  background: rgba(10,12,15,0.8);
+  padding: 4px 8px;
+  border-radius: 4px;
+  backdrop-filter: blur(8px);
+  line-height: 1.5;
+}
+
+/* ─── RIGHT PANE ─── */
+.right-pane {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  min-height: 0;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.right-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.right-section:last-child { border-bottom: none; }
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.section-title {
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-icon { font-size: 13px; }
+
+.section-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.action-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.action-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+.section-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+/* ─── Element Tree ─── */
+.tree-node {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.tree-node-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.1s;
+  border: 1px solid transparent;
+}
+.tree-node-header:hover { background: var(--bg-hover); }
+.tree-node-header.selected { background: var(--accent-glow); border-color: rgba(0,212,255,0.15); }
+
+.tree-toggle {
+  width: 14px; height: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.tree-toggle.open { transform: rotate(90deg); color: var(--accent); }
+.tree-toggle.leaf { color: transparent; }
+
+.tree-tag { color: var(--accent); font-weight: 500; }
+.tree-class { color: var(--text-muted); }
+.tree-id { color: var(--purple); }
+
+.tree-children {
+  margin-left: 18px;
+  border-left: 1px solid var(--border);
+  padding-left: 4px;
+  display: none;
+}
+.tree-children.open { display: block; }
+
+/* ─── Form List ─── */
+.form-group {
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.form-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg-surface);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.1s;
+}
+.form-group-header:hover { background: var(--bg-hover); }
+
+.form-group-toggle { font-size: 9px; color: var(--text-muted); transition: transform 0.15s; }
+.form-group-toggle.open { transform: rotate(90deg); }
+
+.form-group-name { color: var(--accent); font-size: 12px; font-weight: 500; }
+.form-group-meta { color: var(--text-muted); font-size: 10px; margin-left: auto; }
+
+.form-group-body { display: none; }
+.form-group-body.open { display: block; }
+
+.form-row {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 0;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.form-row-type {
+  padding: 5px 8px;
+  background: var(--bg-base);
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  padding-top: 6px;
+}
+
+.type-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.type-text { color: #7dd3fc; border-color: #7dd3fc33; background: #7dd3fc11; }
+.type-password { color: var(--purple); border-color: #b57cf833; background: #b57cf811; }
+.type-email { color: var(--green); border-color: #00ff8833; background: #00ff8811; }
+.type-submit { color: var(--yellow); border-color: #ffd16633; background: #ffd16611; }
+.type-checkbox { color: #fb923c; border-color: #fb923c33; background: #fb923c11; }
+.type-radio { color: #f472b6; border-color: #f472b633; background: #f472b611; }
+.type-select { color: var(--accent); border-color: rgba(0,212,255,0.2); background: var(--accent-glow); }
+.type-textarea { color: #a78bfa; border-color: #a78bfa33; background: #a78bfa11; }
+.type-hidden { color: var(--text-muted); border-color: var(--border); background: transparent; }
+.type-number { color: #34d399; border-color: #34d39933; background: #34d39911; }
+.type-file { color: #f87171; border-color: #f8717133; background: #f8717111; }
+
+.form-row-info {
+  padding: 5px 8px;
+}
+
+.form-field { display: flex; gap: 6px; align-items: baseline; margin-bottom: 2px; flex-wrap: wrap; }
+.field-label { color: var(--text-muted); font-size: 10px; flex-shrink: 0; min-width: 28px; }
+.field-value { color: var(--text-primary); }
+.field-empty { color: var(--text-muted); font-style: italic; }
+
+.options-list {
+  margin-top: 4px;
+  padding: 4px 6px;
+  background: var(--bg-base);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.option-item {
+  display: flex;
+  gap: 6px;
+  font-size: 10px;
+  padding: 1px 0;
+}
+.option-value { color: var(--text-muted); }
+.option-label { color: var(--text-primary); }
+.option-selected { color: var(--accent); font-weight: 600; }
+
+/* ─── Empty state ─── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.empty-icon { font-size: 24px; opacity: 0.3; }
+
+/* ─── Resizer ─── */
+.resizer {
+  width: 4px;
+  background: var(--border);
+  cursor: col-resize;
+  position: relative;
+  z-index: 10;
+  transition: background 0.15s;
+}
+.resizer:hover, .resizer.dragging { background: var(--accent); }
+
+/* Quick commands */
+.quick-cmds {
+  padding: 4px 8px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.quick-cmd {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.12s;
+  white-space: nowrap;
+}
+.quick-cmd:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🔬</div>
+      WebTest Pilot
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">未接続</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost" onclick="downloadDesignDoc()">
+        ⬇ 設計書ダウンロード
+      </button>
+      <button class="btn-ghost" onclick="refreshElements()">
+        ↺ 要素更新
+      </button>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <div class="main-layout" id="mainLayout">
+
+    <!-- LEFT PANE -->
+    <div class="panel left-pane" id="leftPane">
+
+      <!-- Chat Area -->
+      <div class="chat-area">
+        <div class="panel-label">
+          <span>💬 チャット</span>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+          <!-- Messages -->
+          <div class="msg assistant">
+            <div class="msg-meta">🤖 WebTest Pilot</div>
+            <div class="msg-bubble">
+              こんにちは！テスト自動化補助ツールへようこそ。<br>
+              自然言語でブラウザ操作を指示してください。<br><br>
+              例: <code>https://example.com にアクセスして</code><br>
+              例: <code>ログインページのフォームを解析して</code>
+            </div>
+          </div>
+        </div>
+        <div class="quick-cmds">
+          <button class="quick-cmd" onclick="insertCmd('URLにアクセスして')">🌐 アクセス</button>
+          <button class="quick-cmd" onclick="insertCmd('スクリーンショットを撮って')">📸 スクショ</button>
+          <button class="quick-cmd" onclick="insertCmd('フォーム要素を全てリストアップして')">📋 フォーム解析</button>
+          <button class="quick-cmd" onclick="insertCmd('レイアウト要素を抽出して')">🏗 要素抽出</button>
+          <button class="quick-cmd" onclick="insertCmd('ログインボタンをクリックして')">👆 クリック</button>
+        </div>
+        <div class="chat-input-area">
+          <textarea class="chat-input" id="chatInput" rows="1"
+            placeholder="自然言語で指示を入力... (Enter送信 / Shift+Enter改行)"></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()">▶</button>
+        </div>
+      </div>
+
+      <!-- Screenshot Panel -->
+      <div class="screenshot-panel" id="screenshotPanel">
+
+        <!-- Hamburger Header -->
+        <div class="screenshot-header" onclick="toggleScreenshotDrawer()">
+          <div class="hamburger" id="hamburger">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="screenshot-header-text">スクリーンショット</div>
+          <div class="screenshot-count" id="ssCount">3</div>
+        </div>
+
+        <!-- Drawer -->
+        <div class="screenshot-drawer" id="ssDrawer">
+          <div class="screenshot-list" id="ssList"></div>
+        </div>
+
+        <!-- Viewer -->
+        <div class="screenshot-viewer" id="ssViewer">
+          <div class="viewer-empty" id="viewerEmpty">
+            <div class="viewer-empty-icon">🖼</div>
+            <div>スクリーンショットを選択してください</div>
+          </div>
+          <div class="viewer-image-wrap" id="viewerImgWrap" style="display:none; left:50%; top:50%; transform:translate(-50%,-50%)">
+            <img id="viewerImg" src="" alt="screenshot" draggable="false">
+          </div>
+          <div class="viewer-controls" id="viewerControls" style="display:none">
+            <button class="viewer-btn" onclick="zoomIn()" title="ズームイン">+</button>
+            <button class="viewer-btn" onclick="zoomOut()" title="ズームアウト">−</button>
+            <button class="viewer-btn" onclick="zoomReset()" title="リセット" style="font-size:10px;">1:1</button>
+          </div>
+          <div class="viewer-info" id="viewerInfo" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resizer -->
+    <div class="resizer" id="resizer"></div>
+
+    <!-- RIGHT PANE -->
+    <div class="right-pane" id="rightPane">
+
+      <!-- Layout Elements -->
+      <div class="right-section">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="section-icon">📐</span>
+            レイアウト要素
+          </div>
+          <div class="section-actions">
+            <button class="action-btn" onclick="expandAll()">全展開</button>
+            <button class="action-btn" onclick="collapseAll()">全折りたたみ</button>
+          </div>
+        </div>
+        <div class="section-body" id="layoutTree"></div>
+      </div>
+
+      <!-- Form Elements -->
+      <div class="right-section">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="section-icon">📋</span>
+            フォーム要素
+          </div>
+          <div class="section-actions">
+            <button class="action-btn" onclick="expandAllForms()">全展開</button>
+          </div>
+        </div>
+        <div class="section-body" id="formList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ─────────────────────────────────────────────────────────
+const state = {
+  screenshots: [],
+  selectedSS: null,
+  viewerScale: 1,
+  viewerX: 0,
+  viewerY: 0,
+  dragging: false,
+  dragStart: null,
+  status: 'idle', // idle | working | error
+};
+
+// ─── Sample Data ────────────────────────────────────────────────────
+const SAMPLE_SCREENSHOTS = [
+  { id: 1, title: 'ログインページ', url: 'https://example.com/login', time: '14:23:05', w: 1280, h: 800 },
+  { id: 2, title: 'ダッシュボード', url: 'https://example.com/dashboard', time: '14:25:11', w: 1280, h: 2100 },
+  { id: 3, title: 'ユーザー設定', url: 'https://example.com/settings', time: '14:28:47', w: 1280, h: 960 },
+];
+
+const SAMPLE_LAYOUT = [
+  {
+    tag: 'header', cls: 'site-header', id: '', depth: 0,
+    children: [
+      { tag: 'nav', cls: 'main-nav', id: 'navigation', depth: 1, children: [
+        { tag: 'div', cls: 'nav-logo', id: '', depth: 2, children: [] },
+        { tag: 'ul', cls: 'nav-links', id: '', depth: 2, children: [] },
+      ]},
+      { tag: 'div', cls: 'header-actions', id: '', depth: 1, children: [] },
+    ]
+  },
+  {
+    tag: 'main', cls: 'content', id: 'main-content', depth: 0,
+    children: [
+      { tag: 'section', cls: 'hero-section', id: '', depth: 1, children: [
+        { tag: 'div', cls: 'container', id: '', depth: 2, children: [] },
+      ]},
+      { tag: 'section', cls: 'login-section', id: '', depth: 1, children: [
+        { tag: 'div', cls: 'form-wrap', id: 'form-container', depth: 2, children: [] },
+      ]},
+    ]
+  },
+  {
+    tag: 'footer', cls: 'site-footer', id: '', depth: 0, children: [
+      { tag: 'div', cls: 'footer-inner', id: '', depth: 1, children: [] },
+    ]
+  }
+];
+
+const SAMPLE_FORMS = [
+  {
+    id: 'login-form', name: 'loginForm', action: '/api/auth/login', method: 'POST',
+    fields: [
+      { type: 'email', name: 'email', id: 'email-input', value: '', placeholder: 'メールアドレス', required: true },
+      { type: 'password', name: 'password', id: 'password-input', value: '', placeholder: 'パスワード', required: true },
+      { type: 'checkbox', name: 'remember', id: 'remember-me', value: '1', placeholder: '', checked: false, label: 'ログイン状態を保持' },
+      { type: 'submit', name: '', id: 'submit-btn', value: 'ログイン', placeholder: '' },
+    ]
+  },
+  {
+    id: 'search-form', name: '', action: '/search', method: 'GET',
+    fields: [
+      { type: 'text', name: 'query', id: 'search-q', value: '', placeholder: '検索キーワード', required: false },
+      {
+        type: 'select', name: 'category', id: 'cat-select', value: 'all', placeholder: '',
+        options: [
+          { value: 'all', label: '全て', selected: true },
+          { value: 'tech', label: '技術', selected: false },
+          { value: 'design', label: 'デザイン', selected: false },
+          { value: 'business', label: 'ビジネス', selected: false },
+        ]
+      },
+      {
+        type: 'select', name: 'sort', id: 'sort-select', value: 'new',
+        options: [
+          { value: 'new', label: '新着順', selected: true },
+          { value: 'popular', label: '人気順', selected: false },
+        ]
+      },
+      { type: 'checkbox', name: 'is_public', id: 'pub-check', value: '1', checked: true, label: '公開のみ' },
+      { type: 'submit', name: '', id: 'search-btn', value: '検索する', placeholder: '' },
+    ]
+  },
+  {
+    id: 'profile-form', name: '', action: '/api/profile', method: 'POST',
+    fields: [
+      { type: 'text', name: 'username', id: 'username', value: 'testuser', placeholder: 'ユーザー名', required: true },
+      { type: 'email', name: 'email', id: 'profile-email', value: 'test@example.com', placeholder: '', required: true },
+      {
+        type: 'radio', name: 'role', id: '',
+        options: [
+          { value: 'admin', label: '管理者', selected: false },
+          { value: 'editor', label: '編集者', selected: true },
+          { value: 'viewer', label: '閲覧者', selected: false },
+        ]
+      },
+      { type: 'textarea', name: 'bio', id: 'bio', value: '', placeholder: '自己紹介', rows: 4 },
+      { type: 'hidden', name: 'user_id', id: '', value: 'usr_12345' },
+      { type: 'file', name: 'avatar', id: 'avatar-upload', accept: 'image/*' },
+      { type: 'submit', name: '', id: 'save-btn', value: '保存する', placeholder: '' },
+    ]
+  }
+];
+
+// ─── Init ────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  state.screenshots = [...SAMPLE_SCREENSHOTS];
+  renderScreenshotList();
+  renderLayoutTree();
+  renderFormList();
+  setStatus('active', '接続済み (デモモード)');
+  setupResizer();
+  setupViewerDrag();
+  setupChatInput();
+});
+
+// ─── Status ─────────────────────────────────────────────────────────
+function setStatus(s, label) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  dot.className = 'status-dot';
+  if (s === 'active') dot.classList.add('active');
+  else if (s === 'working') dot.classList.add('working');
+  else if (s === 'error') dot.classList.add('error');
+  txt.textContent = label;
+}
+
+// ─── Chat ────────────────────────────────────────────────────────────
+function setupChatInput() {
+  const ta = document.getElementById('chatInput');
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    // Auto resize
+    setTimeout(() => {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+    }, 0);
+  });
+  ta.addEventListener('input', () => {
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+  });
+}
+
+function insertCmd(text) {
+  const ta = document.getElementById('chatInput');
+  ta.value = text;
+  ta.focus();
+}
+
+const DEMO_RESPONSES = [
+  msg => {
+    if (msg.includes('アクセス') || msg.includes('移動') || msg.includes('open')) {
+      return '✅ ページへのナビゲーションが完了しました。<br>URL: <code>https://example.com/login</code><br>ページタイトル: <code>ログイン | Example App</code>';
+    }
+    if (msg.includes('スクショ') || msg.includes('screenshot') || msg.includes('画面')) {
+      const newSS = { id: Date.now(), title: '新規スクショ', url: 'https://example.com', time: new Date().toLocaleTimeString('ja-JP'), w: 1280, h: 800 };
+      state.screenshots.unshift(newSS);
+      renderScreenshotList();
+      return '📸 スクリーンショットを撮影・保存しました。<br>ファイル: <code>screenshot_' + newSS.time.replace(/:/g,'') + '.png</code>';
+    }
+    if (msg.includes('フォーム') || msg.includes('要素') || msg.includes('解析')) {
+      return '🔍 フォーム要素の解析が完了しました。<br>検出: <code>3</code> フォーム / <code>14</code> 入力要素<br>右ペインに一覧を表示しました。';
+    }
+    if (msg.includes('クリック') || msg.includes('押')) {
+      return '👆 要素をクリックしました。<br>セレクタ: <code>#submit-btn</code>';
+    }
+    if (msg.includes('入力') || msg.includes('type')) {
+      return '⌨️ テキストを入力しました。<br>対象: <code>input[name=email]</code><br>値: <code>test@example.com</code>';
+    }
+    return '✅ コマンドを実行しました。chrome-devtools MCPを通じてブラウザを操作しました。<br>詳細な結果は右ペインで確認できます。';
+  }
+];
+
+async function sendMessage() {
+  const ta = document.getElementById('chatInput');
+  const msg = ta.value.trim();
+  if (!msg) return;
+
+  ta.value = '';
+  ta.style.height = 'auto';
+
+  addMessage('user', msg);
+  setStatus('working', '処理中...');
+  document.getElementById('sendBtn').disabled = true;
+
+  // Typing indicator
+  const typingId = addTyping();
+
+  await new Promise(r => setTimeout(r, 1200 + Math.random() * 800));
+
+  removeTyping(typingId);
+  const response = DEMO_RESPONSES[0](msg);
+  addMessage('assistant', response);
+  setStatus('active', '接続済み (デモモード)');
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function addMessage(role, content) {
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+  const meta = role === 'user' ? '👤 You' : '🤖 WebTest Pilot';
+  wrap.innerHTML = `
+    <div class="msg-meta">${meta}</div>
+    <div class="msg-bubble">${content}</div>
+  `;
+  const container = document.getElementById('chatMessages');
+  container.appendChild(wrap);
+  container.scrollTop = container.scrollHeight;
+}
+
+let typingCounter = 0;
+function addTyping() {
+  const id = ++typingCounter;
+  const el = document.createElement('div');
+  el.className = 'msg assistant';
+  el.id = `typing-${id}`;
+  el.innerHTML = `<div class="msg-meta">🤖 WebTest Pilot</div><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+  const container = document.getElementById('chatMessages');
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(`typing-${id}`);
+  if (el) el.remove();
+}
+
+// ─── Screenshot ──────────────────────────────────────────────────────
+function toggleScreenshotDrawer() {
+  const drawer = document.getElementById('ssDrawer');
+  const hamburger = document.getElementById('hamburger');
+  const isOpen = drawer.classList.contains('open');
+  drawer.classList.toggle('open', !isOpen);
+  hamburger.classList.toggle('open', !isOpen);
+}
+
+function renderScreenshotList() {
+  const list = document.getElementById('ssList');
+  document.getElementById('ssCount').textContent = state.screenshots.length;
+  list.innerHTML = '';
+  state.screenshots.forEach(ss => {
+    const item = document.createElement('div');
+    item.className = 'screenshot-item' + (state.selectedSS === ss.id ? ' selected' : '');
+    item.innerHTML = `
+      <div class="ss-thumb"><span>PNG</span></div>
+      <div class="ss-info">
+        <div class="ss-title">${ss.title}</div>
+        <div class="ss-meta">${ss.time} · ${ss.w}×${ss.h}</div>
+      </div>
+      <button class="ss-delete" onclick="deleteScreenshot(event, ${ss.id})">✕</button>
+    `;
+    item.addEventListener('click', () => selectScreenshot(ss));
+    list.appendChild(item);
+  });
+}
+
+function selectScreenshot(ss) {
+  state.selectedSS = ss.id;
+
+  // Show demo image (gradient placeholder)
+  const wrap = document.getElementById('viewerImgWrap');
+  const img = document.getElementById('viewerImg');
+  const empty = document.getElementById('viewerEmpty');
+  const controls = document.getElementById('viewerControls');
+  const info = document.getElementById('viewerInfo');
+
+  // Create a canvas placeholder
+  const canvas = document.createElement('canvas');
+  canvas.width = 320; canvas.height = 200;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 320, 200);
+  grad.addColorStop(0, '#0f1217');
+  grad.addColorStop(1, '#161b24');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 320, 200);
+  ctx.fillStyle = '#1e2535';
+  ctx.fillRect(20, 20, 280, 40);
+  ctx.fillRect(20, 80, 280, 16);
+  ctx.fillRect(20, 104, 200, 12);
+  ctx.fillRect(20, 124, 240, 12);
+  ctx.fillStyle = '#00d4ff22';
+  ctx.fillRect(20, 150, 120, 32);
+  ctx.strokeStyle = '#00d4ff44';
+  ctx.strokeRect(20, 150, 120, 32);
+  ctx.fillStyle = '#00d4ff';
+  ctx.font = '11px monospace';
+  ctx.fillText(ss.title, 32, 45);
+  ctx.fillStyle = '#3d4f6a';
+  ctx.font = '9px monospace';
+  ctx.fillText(ss.url, 32, 162);
+  img.src = canvas.toDataURL();
+
+  empty.style.display = 'none';
+  wrap.style.display = 'block';
+  controls.style.display = 'flex';
+  info.style.display = 'block';
+  info.innerHTML = `${ss.url}<br>${ss.time} · ${ss.w}×${ss.h}px`;
+
+  state.viewerScale = 1;
+  state.viewerX = 0;
+  state.viewerY = 0;
+  applyViewerTransform();
+
+  renderScreenshotList();
+}
+
+function deleteScreenshot(e, id) {
+  e.stopPropagation();
+  state.screenshots = state.screenshots.filter(s => s.id !== id);
+  if (state.selectedSS === id) {
+    state.selectedSS = null;
+    document.getElementById('viewerEmpty').style.display = 'flex';
+    document.getElementById('viewerImgWrap').style.display = 'none';
+    document.getElementById('viewerControls').style.display = 'none';
+    document.getElementById('viewerInfo').style.display = 'none';
+  }
+  renderScreenshotList();
+}
+
+// Zoom & Drag
+function applyViewerTransform() {
+  const wrap = document.getElementById('viewerImgWrap');
+  wrap.style.transform = `translate(calc(-50% + ${state.viewerX}px), calc(-50% + ${state.viewerY}px)) scale(${state.viewerScale})`;
+}
+
+function zoomIn() { state.viewerScale = Math.min(state.viewerScale * 1.25, 8); applyViewerTransform(); }
+function zoomOut() { state.viewerScale = Math.max(state.viewerScale / 1.25, 0.1); applyViewerTransform(); }
+function zoomReset() { state.viewerScale = 1; state.viewerX = 0; state.viewerY = 0; applyViewerTransform(); }
+
+function setupViewerDrag() {
+  const viewer = document.getElementById('ssViewer');
+  viewer.addEventListener('wheel', e => {
+    if (!state.selectedSS) return;
+    e.preventDefault();
+    if (e.deltaY < 0) zoomIn(); else zoomOut();
+  }, { passive: false });
+
+  viewer.addEventListener('mousedown', e => {
+    if (!state.selectedSS) return;
+    state.dragging = true;
+    state.dragStart = { x: e.clientX - state.viewerX, y: e.clientY - state.viewerY };
+  });
+  window.addEventListener('mousemove', e => {
+    if (!state.dragging) return;
+    state.viewerX = e.clientX - state.dragStart.x;
+    state.viewerY = e.clientY - state.dragStart.y;
+    applyViewerTransform();
+  });
+  window.addEventListener('mouseup', () => { state.dragging = false; });
+
+  viewer.addEventListener('dblclick', zoomReset);
+}
+
+// ─── Layout Tree ─────────────────────────────────────────────────────
+function renderLayoutTree() {
+  const container = document.getElementById('layoutTree');
+  if (SAMPLE_LAYOUT.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📐</div><div>要素なし</div></div>';
+    return;
+  }
+  container.innerHTML = '';
+  SAMPLE_LAYOUT.forEach(node => container.appendChild(buildTreeNode(node)));
+}
+
+function buildTreeNode(node) {
+  const wrap = document.createElement('div');
+  wrap.className = 'tree-node';
+
+  const hasChildren = node.children && node.children.length > 0;
+  const header = document.createElement('div');
+  header.className = 'tree-node-header';
+
+  const toggle = document.createElement('span');
+  toggle.className = 'tree-toggle' + (hasChildren ? '' : ' leaf');
+  toggle.textContent = hasChildren ? '▶' : '·';
+
+  const label = document.createElement('span');
+  let html = `<span class="tree-tag">&lt;${node.tag}&gt;</span>`;
+  if (node.cls) html += ` <span class="tree-class">.${node.cls.split(' ').join('.')}</span>`;
+  if (node.id) html += ` <span class="tree-id">#${node.id}</span>`;
+  label.innerHTML = html;
+
+  header.appendChild(toggle);
+  header.appendChild(label);
+  wrap.appendChild(header);
+
+  if (hasChildren) {
+    const children = document.createElement('div');
+    children.className = 'tree-children';
+    node.children.forEach(c => children.appendChild(buildTreeNode(c)));
+    wrap.appendChild(children);
+
+    header.addEventListener('click', () => {
+      const open = children.classList.toggle('open');
+      toggle.classList.toggle('open', open);
+    });
+  }
+
+  return wrap;
+}
+
+function expandAll() {
+  document.querySelectorAll('.tree-children').forEach(el => el.classList.add('open'));
+  document.querySelectorAll('.tree-toggle').forEach(el => el.classList.add('open'));
+}
+function collapseAll() {
+  document.querySelectorAll('.tree-children').forEach(el => el.classList.remove('open'));
+  document.querySelectorAll('.tree-toggle').forEach(el => el.classList.remove('open'));
+}
+
+// ─── Form List ───────────────────────────────────────────────────────
+function renderFormList() {
+  const container = document.getElementById('formList');
+  container.innerHTML = '';
+  SAMPLE_FORMS.forEach((form, fi) => {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+
+    const idStr = form.id ? `#${form.id}` : (form.name ? `[name=${form.name}]` : `form${fi+1}`);
+    const header = document.createElement('div');
+    header.className = 'form-group-header';
+    header.innerHTML = `
+      <span class="form-group-toggle">▶</span>
+      <span class="form-group-name">form${idStr}</span>
+      <span class="form-group-meta">${form.method} ${form.action}</span>
+    `;
+
+    const body = document.createElement('div');
+    body.className = 'form-group-body';
+    form.fields.forEach(f => body.appendChild(buildFormRow(f)));
+
+    header.addEventListener('click', () => {
+      const open = body.classList.toggle('open');
+      header.querySelector('.form-group-toggle').classList.toggle('open', open);
+    });
+
+    group.appendChild(header);
+    group.appendChild(body);
+    container.appendChild(group);
+  });
+}
+
+function buildFormRow(f) {
+  const row = document.createElement('div');
+  row.className = 'form-row';
+
+  const typeCell = document.createElement('div');
+  typeCell.className = 'form-row-type';
+  const typeClass = `type-${f.type}`;
+  typeCell.innerHTML = `<span class="type-badge ${typeClass}">${f.type}</span>`;
+
+  const infoCell = document.createElement('div');
+  infoCell.className = 'form-row-info';
+
+  let infoHTML = '';
+  if (f.name) infoHTML += `<div class="form-field"><span class="field-label">name</span><span class="field-value">${f.name}</span></div>`;
+  if (f.id) infoHTML += `<div class="form-field"><span class="field-label">id</span><span class="field-value">${f.id}</span></div>`;
+  if (f.value !== undefined && f.value !== '') infoHTML += `<div class="form-field"><span class="field-label">value</span><span class="field-value">${f.value}</span></div>`;
+  if (f.placeholder) infoHTML += `<div class="form-field"><span class="field-label">ph.</span><span class="field-value" style="color:var(--text-muted)">${f.placeholder}</span></div>`;
+  if (f.required) infoHTML += `<div class="form-field"><span class="field-label"></span><span style="color:var(--red);font-size:10px">✓ required</span></div>`;
+  if (f.accept) infoHTML += `<div class="form-field"><span class="field-label">accept</span><span class="field-value">${f.accept}</span></div>`;
+
+  // Checkbox / Radio label & state
+  if (f.type === 'checkbox' && f.label) {
+    const state = f.checked ? '☑' : '☐';
+    infoHTML += `<div class="form-field"><span class="field-label">label</span><span class="field-value">${state} ${f.label}</span></div>`;
+  }
+
+  // Select / Radio options
+  if (f.options) {
+    const listId = `opts-${Math.random().toString(36).slice(2)}`;
+    infoHTML += `<div class="options-list" id="${listId}">`;
+    f.options.forEach(opt => {
+      const selClass = opt.selected ? 'option-selected' : 'option-label';
+      infoHTML += `<div class="option-item"><span class="option-value">${opt.value}</span><span class="${selClass}">${opt.label}</span>${opt.selected ? ' ◀' : ''}</div>`;
+    });
+    infoHTML += `</div>`;
+  }
+
+  infoCell.innerHTML = infoHTML;
+  row.appendChild(typeCell);
+  row.appendChild(infoCell);
+  return row;
+}
+
+function expandAllForms() {
+  document.querySelectorAll('.form-group-body').forEach(el => el.classList.add('open'));
+  document.querySelectorAll('.form-group-toggle').forEach(el => el.classList.add('open'));
+}
+
+function refreshElements() {
+  setStatus('working', '要素取得中...');
+  setTimeout(() => {
+    renderLayoutTree();
+    renderFormList();
+    setStatus('active', '接続済み (デモモード)');
+    addMessage('assistant', '🔄 要素リストを更新しました。<br>レイアウト: <code>3</code> ブロック要素 / フォーム: <code>3</code> フォーム');
+  }, 800);
+}
+
+// ─── Resizer ─────────────────────────────────────────────────────────
+function setupResizer() {
+  const resizer = document.getElementById('resizer');
+  const layout = document.getElementById('mainLayout');
+  let isResizing = false;
+
+  resizer.addEventListener('mousedown', e => {
+    isResizing = true;
+    resizer.classList.add('dragging');
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isResizing) return;
+    const rect = layout.getBoundingClientRect();
+    const offset = e.clientX - rect.left;
+    const total = rect.width - 4;
+    const leftW = Math.max(280, Math.min(offset, total - 300));
+    layout.style.gridTemplateColumns = `${leftW}px 4px 1fr`;
+  });
+  window.addEventListener('mouseup', () => {
+    isResizing = false;
+    resizer.classList.remove('dragging');
+  });
+}
+
+// ─── Design Doc Download ─────────────────────────────────────────────
+function downloadDesignDoc() {
+  const content = getDesignDocContent();
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'webtest-pilot-design.md';
+  a.click();
+  URL.revokeObjectURL(url);
+  addMessage('assistant', '⬇️ 設計書をダウンロードしました。<br>ファイル: <code>webtest-pilot-design.md</code>');
+}
+
+function getDesignDocContent() {
+return `# Webサービス テスト自動化補助ツール 設計書
+
+**ドキュメントバージョン**: 1.0.0
+**作成日**: ${new Date().toLocaleDateString('ja-JP')}
+**ステータス**: ドラフト
+
+---
+
+## 1. 概要
+
+### 1.1 プロジェクト名
+
+**WebTest Pilot** — Claude CLI × chrome-devtools MCP を活用した自然言語駆動テスト自動化補助ツール
+
+### 1.2 目的
+
+自然言語でブラウザ操作を指示し、スクリーンショット撮影・保存・確認、ページ上の要素抽出をインタラクティブに行えるWebUIツールを提供する。
+
+### 1.3 対象ユーザー
+
+- WebアプリケーションのQAエンジニア
+- 自動テストを導入したい開発者
+- ノーコードでUI検証を行いたいプロダクトマネージャー
+
+---
+
+## 2. システム構成
+
+### 2.1 全体アーキテクチャ
+
+\`\`\`
+ユーザー (ブラウザ) WebTest Pilot UI
+         ↕ WebSocket / REST API
+バックエンドサーバー (Node.js)
+  └── Claude CLI ラッパー
+         ↕ MCP Protocol
+  └── chrome-devtools MCP サーバー
+         ↕ Chrome DevTools Protocol (CDP)
+Chrome ブラウザ (Headless / Headed)
+\`\`\`
+
+### 2.2 技術スタック
+
+| レイヤー | 技術 | 用途 |
+|---|---|---|
+| フロントエンド | HTML / CSS / Vanilla JS | WebUI |
+| バックエンド | Node.js + Express | APIサーバー |
+| AI | Claude CLI (claude-sonnet) | 自然言語処理 |
+| ブラウザ制御 | chrome-devtools MCP | CDP経由ブラウザ操作 |
+| 通信 | WebSocket | リアルタイム結果送受信 |
+| データ保存 | ローカルファイルシステム | スクリーンショット保存 |
+
+---
+
+## 3. UI設計
+
+### 3.1 全体レイアウト（左右分割）
+
+\`\`\`
+┌────────────────────────┬───────────────────────────────┐
+│     LEFT PANE          │        RIGHT PANE             │
+│                        │                               │
+│  ┌──────────────────┐  │  ┌───────────────────────┐   │
+│  │  チャット履歴     │  │  │  📐 レイアウト要素     │   │
+│  │                  │  │  │  ▶ <header>           │   │
+│  │  [AI] メッセージ  │  │  │  ▼ <main>             │   │
+│  │  [You] 指示      │  │  │    ▶ <section.hero>   │   │
+│  └──────────────────┘  │  │  ▶ <footer>           │   │
+│  [テキスト入力] [▶]    │  ├───────────────────────┤   │
+│  ─────────────────────  │  │  📋 フォーム要素       │   │
+│  [☰] スクリーンショット │  │  ▼ form#login-form    │   │
+│  ┌──────────────────┐  │  │    input[email]       │   │
+│  │  ビューワー       │  │  │    input[password]    │   │
+│  │  (ドラッグ&ズーム) │  │  │    input[submit]     │   │
+│  └──────────────────┘  │  └───────────────────────┘   │
+└────────────────────────┴───────────────────────────────┘
+\`\`\`
+
+### 3.2 左ペイン仕様
+
+#### チャットエリア（上部）
+
+| 要素 | 仕様 |
+|---|---|
+| チャット履歴 | ユーザー発言・AIレスポンスをバブル形式で表示 |
+| テキスト入力 | 複数行対応 (Shift+Enter改行 / Enter送信) |
+| 送信ボタン | アイコンボタン、送信中はローディングスピナー |
+| ストリーミング | Claude CLIのレスポンスをリアルタイム表示 |
+
+#### スクリーンショットパネル（下部）
+
+| 要素 | 仕様 |
+|---|---|
+| ハンバーガーメニュー | ☰ アイコン、クリックでドロワー開閉 |
+| スクショ一覧 | サムネイル + タイムスタンプ + ページタイトル |
+| ズームイン/アウト | ボタン操作またはマウスホイール |
+| ドラッグ移動 | マウスドラッグで表示位置移動 |
+| ズームリセット | ダブルクリックまたは1:1ボタン |
+
+### 3.3 右ペイン仕様
+
+#### レイアウト要素リスト（上部）
+
+- セマンティックなブロック要素をツリー表示
+- ▶ クリックで展開、▼ で折りたたみ
+- 表示: \`タグ名 .class #id\` 形式
+
+#### フォーム要素リスト（下部）
+
+| カラム | 内容 |
+|---|---|
+| type | input type属性 |
+| name | name属性値 |
+| id | id属性値 |
+| value | 現在の値 |
+| 選択肢 | select/radio/checkboxの選択肢 |
+
+---
+
+## 4. 機能仕様
+
+### 4.1 自然言語コマンド対応表
+
+| カテゴリ | 例 | MCP操作 |
+|---|---|---|
+| ナビゲーション | 「〇〇へアクセスして」 | navigate |
+| スクリーンショット | 「スクショ撮って」 | screenshot |
+| クリック | 「ログインボタンをクリックして」 | click |
+| テキスト入力 | 「〇〇と入力して」 | type |
+| 要素取得 | 「フォームをリストアップして」 | evaluate |
+
+### 4.2 スクリーンショット管理
+
+| 項目 | 仕様 |
+|---|---|
+| ファイル名 | screenshot_YYYYMMDD_HHmmss.png |
+| 保存先 | ./screenshots/ |
+| メタデータ | screenshots.json |
+| 最大保存数 | デフォルト100枚 |
+
+---
+
+## 5. ディレクトリ構成
+
+\`\`\`
+webtest-pilot/
+├── package.json
+├── .env
+├── server/
+│   ├── index.js
+│   ├── claude.js
+│   ├── mcp.js
+│   ├── screenshot-manager.js
+│   └── element-analyzer.js
+├── client/
+│   ├── index.html
+│   ├── styles/
+│   └── js/
+└── screenshots/
+    └── screenshots.json
+\`\`\`
+
+---
+
+## 6. 環境設定
+
+\`\`\`env
+ANTHROPIC_API_KEY=your_api_key_here
+CLAUDE_MODEL=claude-sonnet-4-5
+CHROME_HOST=localhost
+CHROME_PORT=9222
+PORT=3000
+SCREENSHOT_DIR=./screenshots
+\`\`\`
+
+---
+
+*WebTest Pilot 設計書 v1.0.0 — 生成日: ${new Date().toLocaleDateString('ja-JP')}*
+`;
+}
+</script>
+</body>
+</html>
