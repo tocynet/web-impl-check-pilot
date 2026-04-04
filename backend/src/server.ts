@@ -152,6 +152,9 @@ io.on('connection', (socket) => {
           }
 
           // URLを追跡（navigate_pageの結果など）
+          // URLを追跡（リンク抽出結果のJSONと混同しないよう注意）
+          // リンク抽出結果（link-で始まるid）を含む場合はURL検出をスキップ
+          const containsLinkJson = tokenBuffer.includes('"id":"link-') || tokenBuffer.includes('"id": "link-')
           const urlPatterns = [
             // MCP tool result: Successfully navigated to https://...
             /Successfully\s+navigated\s+to\s+(https?:\/\/[^\s"'\]\.]+(?:\.[^\s"'\]]+)+[^\s"'\]]*)/i,
@@ -160,9 +163,11 @@ io.on('connection', (socket) => {
             // 通常形式
             /(?:navigat(?:ed|ing)\s+to|opened|current\s+URL|URL[:\s]+|ページ[:\s]+|アクセス[:\s]*)[:\s]*["']?(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)["']?/i,
             /(?:https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)(?:\s*に(?:遷移|移動|アクセス))/,
-            /"url"\s*:\s*"(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)"/i,
           ]
-          for (const pattern of urlPatterns) {
+          // リンク抽出結果を含む場合はURL検出をスキップ
+          if (containsLinkJson) {
+            // リンク抽出結果のパースを待つ
+          } else for (const pattern of urlPatterns) {
             const urlMatch = tokenBuffer.match(pattern)
             if (urlMatch) {
               // キャプチャグループがある場合はそれを使用、なければ全体からURL抽出
@@ -525,13 +530,16 @@ io.on('connection', (socket) => {
           // トークンを蓄積して構造化データをパースする
           tokenBuffer += token
 
-          // JSON配列を検出してパース
-          const jsonMatch = tokenBuffer.match(/```json\s*(\[[\s\S]*?\])\s*```/i) ||
-                            tokenBuffer.match(/(\[\s*\{[\s\S]*?\}\s*\])/i)
-          if (jsonMatch) {
+          // JSON配列を検出してパース（すべてのマッチを試す）
+          const jsonMatches = [
+            ...tokenBuffer.matchAll(/```json\s*(\[[\s\S]*?\])\s*```/gi),
+            ...tokenBuffer.matchAll(/(\[\s*\{[\s\S]*?\}\s*\])/gi)
+          ]
+          for (const jsonMatch of jsonMatches) {
             try {
               const jsonStr = jsonMatch[1]
               const data = JSON.parse(jsonStr)
+              console.log('JSON parsed in navigate:go, first item id:', data[0]?.id, 'dataSent:', JSON.stringify(dataSent))
 
               if (Array.isArray(data) && data.length > 0) {
                 // リンク抽出結果
@@ -592,7 +600,9 @@ io.on('connection', (socket) => {
             }
           }
 
-          // URLを追跡
+          // URLを追跡（リンク抽出結果のJSONと混同しないよう注意）
+          // リンク抽出結果（link-で始まるid）を含む場合はURL検出をスキップ
+          const containsLinkJson = tokenBuffer.includes('"id":"link-') || tokenBuffer.includes('"id": "link-')
           const urlPatterns = [
             // MCP tool result: Successfully navigated to https://...
             /Successfully\s+navigated\s+to\s+(https?:\/\/[^\s"'\]\.]+(?:\.[^\s"'\]]+)+[^\s"'\]]*)/i,
@@ -601,32 +611,34 @@ io.on('connection', (socket) => {
             // 通常形式
             /(?:navigat(?:ed|ing)\s+to|opened|current\s+URL|URL[:\s]+|ページ[:\s]+|アクセス[:\s]*)[:\s]*["']?(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)["']?/i,
             /(?:https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)(?:\s*に(?:遷移|移動|アクセス))/,
-            /"url"\s*:\s*"(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)"/i,
           ]
-          for (const pattern of urlPatterns) {
-            const urlMatch = tokenBuffer.match(pattern)
-            if (urlMatch) {
-              // キャプチャグループがある場合はそれを使用、なければ全体からURL抽出
-              let newUrl: string | undefined = urlMatch[1]
-              if (!newUrl) {
-                const fullMatch = urlMatch[0].match(/(https?:\/\/[^\s"'\]\)]+|file:\/\/[^\s"'\]\)]+)/)
-                newUrl = fullMatch ? fullMatch[1] : undefined
-              }
-              // URLの末尾の余計な文字を除去
-              if (newUrl) {
-                newUrl = newUrl.replace(/[.,;:!?\)]+$/, '')
-              }
-              if (newUrl && newUrl !== currentPageUrl) {
-                console.log('Page URL changed:', currentPageUrl, '->', newUrl)
-                currentPageUrl = newUrl
-                currentPageTitle = '' // 新しいページなのでタイトルをリセット
-                socket.emit('browser:status', { connected: true, url: currentPageUrl })
-                // ページが変わったら解析結果フラグをリセット（クロール時に複数ページを処理するため）
-                dataSent = { links: dataSent.links, layout: false, forms: false, screenshot: false }
-                // ページ追加を通知
-                socket.emit('page:added', { url: currentPageUrl, sessionId })
-                console.log('Emitted page:added for:', currentPageUrl)
-                break
+          // リンク抽出結果を含む場合はURL検出をスキップ（リンクのurlフィールドを誤検出しないため）
+          if (!containsLinkJson) {
+            for (const pattern of urlPatterns) {
+              const urlMatch = tokenBuffer.match(pattern)
+              if (urlMatch) {
+                // キャプチャグループがある場合はそれを使用、なければ全体からURL抽出
+                let newUrl: string | undefined = urlMatch[1]
+                if (!newUrl) {
+                  const fullMatch = urlMatch[0].match(/(https?:\/\/[^\s"'\]\)]+|file:\/\/[^\s"'\]\)]+)/)
+                  newUrl = fullMatch ? fullMatch[1] : undefined
+                }
+                // URLの末尾の余計な文字を除去
+                if (newUrl) {
+                  newUrl = newUrl.replace(/[.,;:!?\)]+$/, '')
+                }
+                if (newUrl && newUrl !== currentPageUrl) {
+                  console.log('Page URL changed:', currentPageUrl, '->', newUrl)
+                  currentPageUrl = newUrl
+                  currentPageTitle = '' // 新しいページなのでタイトルをリセット
+                  socket.emit('browser:status', { connected: true, url: currentPageUrl })
+                  // ページが変わったら解析結果フラグをリセット（クロール時に複数ページを処理するため）
+                  dataSent = { links: dataSent.links, layout: false, forms: false, screenshot: false }
+                  // ページ追加を通知
+                  socket.emit('page:added', { url: currentPageUrl, sessionId })
+                  console.log('Emitted page:added for:', currentPageUrl)
+                  break
+                }
               }
             }
           }
@@ -777,28 +789,105 @@ ${url}
 \`\`\`javascript
 (function() {
   function getFieldLabel(field) {
-    if (field.id) { const labelFor = document.querySelector('label[for="' + field.id + '"]'); if (labelFor) return labelFor.textContent.trim(); }
+    // 1. label[for=id]
+    if (field.id) {
+      const labelFor = document.querySelector('label[for="' + field.id + '"]');
+      if (labelFor) return labelFor.textContent.trim();
+    }
+    // 2. 親labelタグ
     const parentLabel = field.closest('label');
-    if (parentLabel) { const text = parentLabel.textContent.replace(field.value || '', '').trim(); if (text) return text; }
+    if (parentLabel) {
+      const clone = parentLabel.cloneNode(true);
+      const inputs = clone.querySelectorAll('input, select, textarea');
+      inputs.forEach(i => i.remove());
+      const text = clone.textContent.trim();
+      if (text) return text;
+    }
+    // 3. 前の兄弟要素（label, span, div等）
     let prev = field.previousElementSibling;
-    while (prev) { if (prev.tagName.toLowerCase() === 'label') return prev.textContent.trim(); prev = prev.previousElementSibling; }
+    let count = 0;
+    while (prev && count < 3) {
+      const tag = prev.tagName.toLowerCase();
+      if (['label', 'span', 'div', 'th', 'dt'].includes(tag)) {
+        const text = prev.textContent.trim();
+        if (text && text.length < 50) return text;
+      }
+      prev = prev.previousElementSibling;
+      count++;
+    }
+    // 4. 親のtd/thの前のth、またはdtの前のdd
+    const parentCell = field.closest('td, dd');
+    if (parentCell) {
+      const labelCell = parentCell.previousElementSibling;
+      if (labelCell) {
+        const text = labelCell.textContent.trim();
+        if (text && text.length < 50) return text;
+      }
+    }
+    // 5. aria-label
     if (field.getAttribute('aria-label')) return field.getAttribute('aria-label');
+    // 6. aria-labelledby
+    if (field.getAttribute('aria-labelledby')) {
+      const labelEl = document.getElementById(field.getAttribute('aria-labelledby'));
+      if (labelEl) return labelEl.textContent.trim();
+    }
+    // 7. placeholder
     if (field.placeholder) return field.placeholder;
-    if (field.name) return field.name;
+    // 8. name属性（キャメルケースを分割）
+    if (field.name) return field.name.replace(/([A-Z])/g, ' $1').replace(/[_-]/g, ' ').trim();
     return undefined;
+  }
+  function getCurrentValue(field) {
+    const tag = field.tagName.toLowerCase();
+    if (tag === 'select') {
+      const selected = field.options[field.selectedIndex];
+      return selected ? selected.value : '';
+    }
+    if (field.type === 'checkbox' || field.type === 'radio') {
+      return field.checked ? (field.value || 'on') : '';
+    }
+    return field.value || '';
   }
   const forms = document.querySelectorAll('form');
   return Array.from(forms).map((form, formIdx) => {
     const fields = form.querySelectorAll('input, select, textarea, button');
     return {
-      id: form.id || undefined, name: form.name || undefined, action: form.action || undefined, method: form.method || 'get',
+      id: form.id || undefined,
+      name: form.name || undefined,
+      action: form.action || undefined,
+      method: (form.method || 'get').toUpperCase(),
       cssSelector: form.id ? '#' + form.id : 'form:nth-of-type(' + (formIdx + 1) + ')',
       fields: Array.from(fields).map((field, fieldIdx) => {
         const tagName = field.tagName.toLowerCase();
         const type = field.type || (tagName === 'select' ? 'select' : tagName === 'textarea' ? 'textarea' : 'text');
         let options;
-        if (tagName === 'select') { options = Array.from(field.options).map(opt => ({ value: opt.value, label: opt.textContent, selected: opt.selected })); }
-        return { type, tagName, name: field.name || undefined, id: field.id || undefined, label: getFieldLabel(field), value: field.value || undefined, placeholder: field.placeholder || undefined, required: field.required || false, disabled: field.disabled || false, checked: field.checked, options, cssSelector: field.id ? '#' + field.id : (field.name ? '[name="' + field.name + '"]' : tagName + ':nth-of-type(' + (fieldIdx + 1) + ')') };
+        if (tagName === 'select') {
+          options = Array.from(field.options).map(opt => ({
+            value: opt.value,
+            label: opt.textContent.trim(),
+            selected: opt.selected
+          }));
+        }
+        const cssSelector = field.id ? '#' + field.id
+          : (field.name ? 'form' + (form.id ? '#' + form.id : ':nth-of-type(' + (formIdx + 1) + ')') + ' [name="' + field.name + '"]'
+          : 'form' + (form.id ? '#' + form.id : ':nth-of-type(' + (formIdx + 1) + ')') + ' ' + tagName + ':nth-of-type(' + (fieldIdx + 1) + ')');
+        return {
+          type: type,
+          tagName: tagName,
+          name: field.name || undefined,
+          id: field.id || undefined,
+          label: getFieldLabel(field),
+          value: getCurrentValue(field),
+          placeholder: field.placeholder || undefined,
+          required: field.required || field.getAttribute('aria-required') === 'true',
+          disabled: field.disabled,
+          checked: field.checked,
+          options: options,
+          cssSelector: cssSelector,
+          maxLength: field.maxLength > 0 ? field.maxLength : undefined,
+          minLength: field.minLength > 0 ? field.minLength : undefined,
+          pattern: field.pattern || undefined
+        };
       })
     };
   });

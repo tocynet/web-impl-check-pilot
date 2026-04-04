@@ -11,7 +11,7 @@ export function Header() {
     <header className="h-12 flex items-center justify-between px-4 border-b border-gray-200 bg-white">
       <div className="flex items-center gap-2">
         <Microscope className="w-6 h-6 text-primary-500" />
-        <h1 className="font-bold text-lg">TestPilot</h1>
+        <h1 className="font-bold text-lg">Web Flow Sequencer</h1>
       </div>
 
       <div className="flex items-center gap-4">
