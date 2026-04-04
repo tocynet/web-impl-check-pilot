@@ -3,100 +3,110 @@
 ## フェーズ 1: 基盤構築
 
 ### 環境セットアップ
-- [ ] プロジェクト初期化 (package.json, tsconfig.json)
-- [ ] Next.js 14 セットアップ (App Router)
-- [ ] Tailwind CSS 設定
-- [ ] Express + socket.io バックエンドセットアップ
-- [ ] ESLint / Prettier 設定
-- [ ] 環境変数設定 (.env.example)
+- [x] プロジェクト初期化 (package.json, tsconfig.json)
+- [x] Next.js 14 セットアップ (App Router)
+- [x] Tailwind CSS 設定
+- [x] Express + socket.io バックエンドセットアップ
+- [x] ESLint / Prettier 設定
+- [x] 環境変数設定 (.env.example)
 
 ### MCP 連携
-- [ ] Chrome DevTools MCP 設定ファイル作成 (mcp_config.json)
-- [ ] Claude CLI ラッパーサービス実装 (claudeCliService.ts)
-- [ ] stdin/stdout ストリーミング処理
-- [ ] プロセス管理 (spawn/kill)
+- [x] Chrome DevTools MCP 設定ファイル作成 (mcp_config.json)
+- [x] Claude CLI ラッパーサービス実装 (claudeCliService.ts)
+- [x] stdin/stdout ストリーミング処理
+- [x] プロセス管理 (spawn/kill)
 
 ## フェーズ 2: フロントエンド実装
 
 ### レイアウト
-- [ ] 全体レイアウト (左右ペイン分割)
-- [ ] PaneResizer (ペインリサイズ機能)
-- [ ] LeftPane コンポーネント
-- [ ] RightPane コンポーネント
-- [ ] ヘッダー (接続状態表示)
+- [x] 全体レイアウト (左右ペイン分割)
+- [x] PaneResizer (ペインリサイズ機能)
+- [x] LeftPane コンポーネント
+- [x] RightPane コンポーネント
+- [x] ヘッダー (接続状態表示)
 
 ### チャット機能
-- [ ] ChatInput (入力欄、Enter送信/Shift+Enter改行)
-- [ ] ChatOutput (会話履歴表示)
-- [ ] ChatMessage (ユーザー/アシスタント表示分け)
-- [ ] ストリーミング表示 (トークン単位)
-- [ ] Markdown レンダリング
-- [ ] IME対応 (isComposing フラグ)
+- [x] ChatInput (入力欄、Enter送信/Shift+Enter改行)
+- [x] ChatOutput (会話履歴表示)
+- [x] ChatMessage (ユーザー/アシスタント表示分け)
+- [x] ストリーミング表示 (トークン単位)
+- [x] Markdown レンダリング
+- [x] IME対応 (isComposing フラグ)
 
 ### スクリーンショット機能
-- [ ] ScreenshotViewer (ズーム/ドラッグ対応)
-- [ ] ScreenshotDrawer (ハンバーガーメニュー一覧)
-- [ ] react-zoom-pan-pinch 導入
-- [ ] サムネイル表示
-- [ ] 削除機能
+- [x] ScreenshotViewer (ズーム/ドラッグ対応)
+- [x] ScreenshotDrawer (ハンバーガーメニュー一覧)
+- [x] react-zoom-pan-pinch 導入
+- [x] サムネイル表示
+- [x] 削除機能
 
 ### 要素インスペクタ
-- [ ] タブ切り替え (レイアウト/フォーム)
-- [ ] LayoutTree (react-arborist)
-- [ ] LayoutTreeNode (展開/折りたたみ)
-- [ ] FormInspector (フォーム一覧)
-- [ ] FormField (各フィールド詳細)
-- [ ] セレクタコピー機能
-- [ ] 要素ハイライト連携
+- [x] タブ切り替え (レイアウト/フォーム)
+- [x] LayoutTree (react-arborist)
+- [x] LayoutTreeNode (展開/折りたたみ)
+- [x] FormInspector (フォーム一覧)
+- [x] FormField (各フィールド詳細)
+- [x] セレクタコピー機能
+- [x] 要素ハイライト連携 (MCP経由)
 
 ### 状態管理 (Zustand)
-- [ ] chatStore.ts
-- [ ] screenshotStore.ts
-- [ ] inspectorStore.ts
+- [x] chatStore.ts
+- [x] screenshotStore.ts
+- [x] inspectorStore.ts
+- [x] connectionStore.ts
+- [x] permissionStore.ts
+- [x] toastStore.ts
+- [x] errorStore.ts
 
-### カスタムフック
-- [ ] useWebSocket.ts
-- [ ] useScreenshotViewer.ts
-- [ ] usePaneResize.ts
+### カスタムフック・プロバイダー
+- [x] useWebSocket.ts → WebSocketProvider.tsx (コンテキスト化)
+- [x] useScreenshotViewer.ts (ScreenshotViewerに統合)
+- [x] usePaneResize.ts (PaneResizerに統合)
+
+### UI コンポーネント
+- [x] ToastContainer (トースト通知)
+- [x] PermissionDialog (パーミッション承認ダイアログ)
 
 ## フェーズ 3: バックエンド実装
 
 ### API Routes
-- [ ] GET /api/sessions - セッション一覧
-- [ ] POST /api/sessions - 新規セッション作成
-- [ ] GET /api/sessions/:id - セッション詳細
-- [ ] DELETE /api/sessions/:id - セッション削除
-- [ ] GET /api/sessions/:id/screenshots - スクショ一覧
-- [ ] GET /api/screenshots/:filename - スクショ画像取得
-- [ ] DELETE /api/screenshots/:filename - スクショ削除
-- [ ] POST /api/claude/spawn - Claude CLI 起動
-- [ ] POST /api/claude/stop - Claude CLI 停止
-- [ ] POST /api/inspect/layout - DOM 解析
-- [ ] POST /api/inspect/forms - フォーム解析
+- [x] GET /api/sessions - セッション一覧
+- [x] POST /api/sessions - 新規セッション作成
+- [x] GET /api/sessions/:id - セッション詳細
+- [x] DELETE /api/sessions/:id - セッション削除
+- [x] GET /api/sessions/:id/screenshots - スクショ一覧
+- [x] GET /api/screenshots/:filename - スクショ画像取得
+- [x] DELETE /api/screenshots/:filename - スクショ削除
+- [x] POST /api/permissions/webhook - パーミッションWebhook受信
+- [x] POST /api/permissions/:id/approve - パーミッション承認
+- [x] POST /api/permissions/:id/deny - パーミッション拒否
 
 ### WebSocket イベント
-- [ ] chat:send / chat:token / chat:done / chat:error
-- [ ] screenshot:request / screenshot:new
-- [ ] inspect:layout / inspect:forms
-- [ ] highlight:element
-- [ ] browser:status
+- [x] chat:send / chat:token / chat:done / chat:error
+- [x] screenshot:request / screenshot:new
+- [x] inspect:layout / inspect:forms
+- [x] highlight:element
+- [x] browser:status
+- [x] permission:request / permission:resolved
 
 ### サービス層
-- [ ] claudeCliService.ts (Claude CLI 管理)
-- [ ] screenshotService.ts (スクショ保存・管理)
-- [ ] inspectService.ts (DOM解析ヘルパー)
+- [x] claudeCliService.ts (Claude CLI 管理)
+- [x] screenshotService.ts (スクショ保存・管理)
+- [x] sessionService.ts (セッション管理)
+- [x] permissionService.ts (パーミッション管理)
 
 ### データ永続化
-- [ ] セッション JSON 保存/読み込み
-- [ ] スクリーンショット ファイル管理
-- [ ] セッション別ディレクトリ構造
+- [x] セッション JSON 保存/読み込み
+- [x] スクリーンショット ファイル管理
+- [x] セッション別ディレクトリ構造
 
 ## フェーズ 4: 統合・テスト
 
 ### 統合
-- [ ] フロントエンド ⇔ バックエンド WebSocket 接続
-- [ ] Claude CLI ⇔ MCP ⇔ Chrome 連携確認
-- [ ] エラーハンドリング統合
+- [x] フロントエンド ⇔ バックエンド WebSocket 接続
+- [x] Claude CLI ⇔ MCP ⇔ Chrome 連携確認
+- [x] sync_claude Webhook 連携
+- [x] エラーハンドリング統合
 
 ### テスト
 - [ ] ユニットテスト (Jest)
@@ -104,9 +114,9 @@
 - [ ] MCP 連携テスト
 
 ### ドキュメント
-- [ ] セットアップガイド
-- [ ] 使い方ガイド
-- [ ] トラブルシューティング
+- [x] セットアップガイド (docs/setup-guide.md)
+- [x] 使い方ガイド (docs/usage-guide.md)
+- [x] トラブルシューティング (docs/troubleshooting.md)
 
 ## フェーズ 2+ (将来拡張)
 
@@ -131,12 +141,21 @@
 
 | フェーズ | 完了 | 合計 | 進捗 |
 |---------|------|------|------|
-| 1. 基盤構築 | 0 | 10 | 0% |
-| 2. フロントエンド | 0 | 26 | 0% |
-| 3. バックエンド | 0 | 19 | 0% |
-| 4. 統合・テスト | 0 | 8 | 0% |
-| **合計** | **0** | **63** | **0%** |
+| 1. 基盤構築 | 10 | 10 | 100% |
+| 2. フロントエンド | 30 | 30 | 100% |
+| 3. バックエンド | 18 | 18 | 100% |
+| 4. 統合・テスト | 7 | 10 | 70% |
+| **合計** | **65** | **68** | **96%** |
 
 ---
 
-*最終更新: 2026-04-02*
+## 残りタスク (優先順)
+
+### 低優先度
+1. [ ] ユニットテスト (Jest)
+2. [ ] E2Eテスト (Playwright)
+3. [ ] MCP連携テスト
+
+---
+
+*最終更新: 2026-04-04*

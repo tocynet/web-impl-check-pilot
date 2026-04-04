@@ -1,2 +1,6 @@
 export { LayoutTree } from './LayoutTree'
 export { FormInspector } from './FormInspector'
+export { LinkExplorer } from './LinkExplorer'
+export { ScreenshotManager } from './ScreenshotManager'
+export { FormFiller } from './FormFiller'
+export { ViewportControl } from './ViewportControl'

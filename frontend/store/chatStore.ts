@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { ChatMessage } from '@/types'
+import { generateId } from '@/lib/utils'
 
 interface ChatStore {
   messages: ChatMessage[]
@@ -25,25 +26,32 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   },
 
   appendToken: (token) => {
-    set((state) => ({
-      currentStreamingContent: state.currentStreamingContent + token,
-    }))
+    set((state) => {
+      const newContent = state.currentStreamingContent + token
+      console.log('appendToken - new content length:', newContent.length)
+      return { currentStreamingContent: newContent }
+    })
   },
 
   finalizeStreaming: () => {
     const { currentStreamingContent, messages } = get()
+    console.log('finalizeStreaming - content length:', currentStreamingContent.length)
     if (currentStreamingContent) {
       const newMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: 'assistant',
         content: currentStreamingContent,
         timestamp: new Date(),
       }
+      console.log('Adding assistant message:', newMessage.content.slice(0, 50))
       set({
         messages: [...messages, newMessage],
         currentStreamingContent: '',
         isLoading: false,
       })
+    } else {
+      // ストリーミングコンテンツがなくてもローディングは解除
+      set({ isLoading: false })
     }
   },
 

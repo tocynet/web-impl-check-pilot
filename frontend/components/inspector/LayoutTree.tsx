@@ -2,6 +2,8 @@
 
 import { ChevronRight, Copy, MousePointer } from 'lucide-react'
 import { useInspectorStore } from '@/store/inspectorStore'
+import { useToastStore } from '@/store/toastStore'
+import { useWebSocketContext } from '@/providers'
 import type { LayoutNode } from '@/types'
 import clsx from 'clsx'
 
@@ -110,12 +112,23 @@ function LayoutTreeNode({ node, depth, onHighlight, onCopy }: LayoutTreeNodeProp
 
 export function LayoutTree() {
   const { layoutNodes, isLoadingLayout, setHighlightedSelector } = useInspectorStore()
+  const { addToast } = useToastStore()
+  const { highlightElement } = useWebSocketContext()
 
   const handleCopy = async (selector: string) => {
     try {
       await navigator.clipboard.writeText(selector)
+      addToast('success', 'セレクタをコピーしました')
     } catch (err) {
       console.error('Failed to copy:', err)
+      addToast('error', 'コピーに失敗しました')
+    }
+  }
+
+  const handleHighlight = (selector: string) => {
+    setHighlightedSelector(selector)
+    if (selector) {
+      highlightElement(selector)
     }
   }
 
@@ -142,7 +155,7 @@ export function LayoutTree() {
           key={node.id}
           node={node}
           depth={0}
-          onHighlight={setHighlightedSelector}
+          onHighlight={handleHighlight}
           onCopy={handleCopy}
         />
       ))}

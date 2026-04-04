@@ -63,16 +63,38 @@ chrome --remote-debugging-port=9222
 
 ### 5. アプリケーションの起動
 
+#### デーモン起動（推奨）
+
 ```bash
-# 開発サーバー起動
+# デーモン起動
+./scripts/daemon.sh start
+
+# ステータス確認
+./scripts/daemon.sh status
+
+# ログ表示
+./scripts/daemon.sh logs
+
+# 停止
+./scripts/daemon.sh stop
+
+# 再起動
+./scripts/daemon.sh restart
+```
+
+#### フォアグラウンド起動
+
+```bash
+# 開発サーバー起動（フォアグラウンド）
 npm run dev
 ```
 
-http://localhost:3000 にアクセス
+- Frontend: http://localhost:4000
+- Backend: http://localhost:4001
 
 ## 使い方
 
-1. ブラウザで http://localhost:3000 を開く
+1. ブラウザで http://localhost:4000 を開く
 2. 左ペインのチャット入力欄に自然言語で指示を入力
 3. 例: `https://example.com に移動して`
 4. 例: `スクリーンショットを撮って`
@@ -81,16 +103,20 @@ http://localhost:3000 にアクセス
 ## プロジェクト構成
 
 ```
-test-automation-assistant/
+test-pilot/
 ├── backend/           # Express + socket.io サーバー
-│   ├── server.ts
-│   ├── routes/
-│   └── services/
+│   ├── src/
+│   │   ├── server.ts
+│   │   ├── routes/
+│   │   └── services/
 ├── frontend/          # Next.js アプリケーション
 │   ├── app/
 │   ├── components/
 │   ├── store/
 │   └── hooks/
+├── scripts/           # ユーティリティスクリプト
+│   └── daemon.sh      # デーモン管理スクリプト
+├── logs/              # ログファイル（自動生成）
 ├── screenshots/       # スクリーンショット保存
 ├── sessions/          # セッションデータ
 └── docs/              # ドキュメント
@@ -102,5 +128,8 @@ MIT
 
 ## 関連ドキュメント
 
+- [セットアップガイド](./docs/setup-guide.md) - 環境構築の詳細手順
+- [使い方ガイド](./docs/usage-guide.md) - 画面構成と操作方法
+- [トラブルシューティング](./docs/troubleshooting.md) - よくある問題と解決方法
 - [設計書](./docs/test-automation-assistant-design.md)
 - [TODO](./TODO.md)

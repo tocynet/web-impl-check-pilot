@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@anthropic/mcp-server-chrome-devtools"
+        "chrome-devtools-mcp"
       ],
       "env": {
         "CHROME_DEVTOOLS_PORT": "9222"

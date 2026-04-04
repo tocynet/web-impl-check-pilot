@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-import type { LayoutNode, FormData } from '@/types'
-
-type InspectorTab = 'layout' | 'forms'
+import type { LayoutNode, FormData, InspectorTab } from '@/types'
 
 interface InspectorStore {
   activeTab: InspectorTab

@@ -3,15 +3,16 @@
 import { ChatInput, ChatOutput } from '@/components/chat'
 import { ScreenshotViewer, ScreenshotDrawer } from '@/components/screenshot'
 import { useChatStore } from '@/store/chatStore'
-import { useWebSocket } from '@/hooks/useWebSocket'
+import { useWebSocketContext } from '@/providers'
+import { generateId } from '@/lib/utils'
 
 export function LeftPane() {
   const { isLoading, addMessage } = useChatStore()
-  const { sendMessage } = useWebSocket()
+  const { sendMessage } = useWebSocketContext()
 
   const handleSend = (message: string) => {
     addMessage({
-      id: crypto.randomUUID(),
+      id: generateId(),
       role: 'user',
       content: message,
       timestamp: new Date(),

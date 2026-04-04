@@ -10,6 +10,8 @@ export function ChatOutput() {
   const { messages, currentStreamingContent, isLoading } = useChatStore()
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  console.log('ChatOutput render - messages:', messages.length, 'streaming:', currentStreamingContent.length, 'loading:', isLoading)
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight

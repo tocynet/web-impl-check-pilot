@@ -1,7 +1,9 @@
 'use client'
 
-import { ChevronRight, ChevronDown } from 'lucide-react'
+import { ChevronRight, ChevronDown, Copy } from 'lucide-react'
 import { useInspectorStore } from '@/store/inspectorStore'
+import { useToastStore } from '@/store/toastStore'
+import { useWebSocketContext } from '@/providers'
 import type { FormData, FormField } from '@/types'
 import { useState } from 'react'
 import clsx from 'clsx'
@@ -9,12 +11,13 @@ import clsx from 'clsx'
 interface FormFieldItemProps {
   field: FormField
   onFocus: (selector: string) => void
+  onCopy: (selector: string) => void
 }
 
-function FormFieldItem({ field, onFocus }: FormFieldItemProps) {
+function FormFieldItem({ field, onFocus, onCopy }: FormFieldItemProps) {
   return (
     <div
-      className="flex items-start gap-2 py-1 px-2 hover:bg-gray-50 rounded text-sm cursor-pointer"
+      className="flex items-start gap-2 py-1 px-2 hover:bg-gray-50 rounded text-sm cursor-pointer group"
       onClick={() => onFocus(field.cssSelector)}
     >
       <span className="text-gray-400">├──</span>
@@ -24,6 +27,16 @@ function FormFieldItem({ field, onFocus }: FormFieldItemProps) {
           <span className="text-blue-600">[{field.type}]</span>
           {field.name && <span className="text-green-600">name=&quot;{field.name}&quot;</span>}
           {field.id && <span className="text-orange-500">id=&quot;{field.id}&quot;</span>}
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              onCopy(field.cssSelector)
+            }}
+            className="p-1 hover:bg-gray-200 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+            title="セレクタをコピー"
+          >
+            <Copy className="w-3 h-3" />
+          </button>
         </div>
 
         {field.label && (
@@ -68,9 +81,10 @@ function FormFieldItem({ field, onFocus }: FormFieldItemProps) {
 interface FormGroupProps {
   form: FormData
   onFocusField: (selector: string) => void
+  onCopy: (selector: string) => void
 }
 
-function FormGroup({ form, onFocusField }: FormGroupProps) {
+function FormGroup({ form, onFocusField, onCopy }: FormGroupProps) {
   const [isExpanded, setIsExpanded] = useState(true)
 
   return (
@@ -109,6 +123,7 @@ function FormGroup({ form, onFocusField }: FormGroupProps) {
               key={index}
               field={field}
               onFocus={onFocusField}
+              onCopy={onCopy}
             />
           ))}
         </div>
@@ -119,10 +134,21 @@ function FormGroup({ form, onFocusField }: FormGroupProps) {
 
 export function FormInspector() {
   const { forms, isLoadingForms } = useInspectorStore()
+  const { addToast } = useToastStore()
+  const { highlightElement } = useWebSocketContext()
 
   const handleFocusField = (selector: string) => {
-    // WebSocket経由でブラウザの要素にフォーカス
-    console.log('Focus field:', selector)
+    highlightElement(selector)
+  }
+
+  const handleCopy = async (selector: string) => {
+    try {
+      await navigator.clipboard.writeText(selector)
+      addToast('success', 'セレクタをコピーしました')
+    } catch (err) {
+      console.error('Failed to copy:', err)
+      addToast('error', 'コピーに失敗しました')
+    }
   }
 
   if (isLoadingForms) {
@@ -148,6 +174,7 @@ export function FormInspector() {
           key={index}
           form={form}
           onFocusField={handleFocusField}
+          onCopy={handleCopy}
         />
       ))}
     </div>
