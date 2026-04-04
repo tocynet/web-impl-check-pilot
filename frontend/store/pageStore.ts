@@ -11,6 +11,7 @@ interface PageStore {
 
   // ページ操作
   setPages: (pages: Record<string, PageData>) => void
+  addPage: (url: string, title?: string) => void
   selectPage: (url: string | null) => void
   setActivePageUrl: (url: string | null) => void
 
@@ -60,6 +61,26 @@ export const usePageStore = create<PageStore>((set, get) => ({
   activePageUrl: null,
 
   setPages: (pages) => set({ pages }),
+
+  addPage: (url, title) => {
+    const normalizedUrl = normalizeUrl(url)
+    set((state) => {
+      // 既に存在する場合は何もしない
+      if (state.pages[normalizedUrl]) {
+        return state
+      }
+      const newPage = createEmptyPage(normalizedUrl)
+      if (title) {
+        newPage.title = title
+      }
+      return {
+        pages: {
+          ...state.pages,
+          [normalizedUrl]: newPage,
+        },
+      }
+    })
+  },
 
   selectPage: (url) => set({ selectedPageUrl: url ? normalizeUrl(url) : null }),
 

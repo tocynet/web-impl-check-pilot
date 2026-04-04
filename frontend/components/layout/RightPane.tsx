@@ -1,13 +1,12 @@
 'use client'
 
-import { LayoutTree, FormInspector, LinkExplorer, ScreenshotManager, FormFiller, ViewportControl, PageBrowser } from '@/components/inspector'
+import { LinkExplorer, PageBrowser, ViewportControl } from '@/components/inspector'
 import { SessionManager } from '@/components/session/SessionManager'
 import { useInspectorStore } from '@/store/inspectorStore'
-import { useWebSocketContext } from '@/providers'
 import { useLinkStore } from '@/store/linkStore'
 import { useSessionStore } from '@/store/sessionStore'
 import { usePageStore } from '@/store/pageStore'
-import { RefreshCw, Layout, FileText, Link2, Image, FormInput, Monitor, History, Globe } from 'lucide-react'
+import { Link2, Globe, Monitor, History } from 'lucide-react'
 import clsx from 'clsx'
 import type { InspectorTab } from '@/types'
 
@@ -19,8 +18,7 @@ interface TabConfig {
 }
 
 export function RightPane() {
-  const { activeTab, setActiveTab, layoutNodes, forms, isLoadingLayout, isLoadingForms } = useInspectorStore()
-  const { requestLayoutInspect, requestFormsInspect } = useWebSocketContext()
+  const { activeTab, setActiveTab } = useInspectorStore()
   const { links } = useLinkStore()
   const { sessions } = useSessionStore()
   const { getPageList } = usePageStore()
@@ -28,48 +26,26 @@ export function RightPane() {
   const pageList = getPageList()
 
   const tabs: TabConfig[] = [
-    { id: 'pages', label: 'ページ', icon: Globe, count: pageList.length },
-    { id: 'layout', label: 'レイアウト', icon: Layout, count: layoutNodes.length },
-    { id: 'forms', label: 'フォーム', icon: FileText, count: forms.length },
     { id: 'links', label: 'リンク', icon: Link2, count: links.length },
-    { id: 'screenshots', label: 'スクショ管理', icon: Image },
-    { id: 'formFill', label: 'フォーム入力', icon: FormInput },
+    { id: 'pages', label: 'ページ', icon: Globe, count: pageList.length },
     { id: 'viewport', label: '画面サイズ', icon: Monitor },
     { id: 'sessions', label: 'セッション', icon: History, count: sessions.length },
   ]
 
-  const handleRefresh = () => {
-    if (activeTab === 'layout') {
-      requestLayoutInspect()
-    } else if (activeTab === 'forms') {
-      requestFormsInspect()
-    }
-  }
-
   const renderContent = () => {
     switch (activeTab) {
-      case 'pages':
-        return <PageBrowser />
-      case 'layout':
-        return <LayoutTree />
-      case 'forms':
-        return <FormInspector />
       case 'links':
         return <LinkExplorer />
-      case 'screenshots':
-        return <ScreenshotManager />
-      case 'formFill':
-        return <FormFiller />
+      case 'pages':
+        return <PageBrowser />
       case 'viewport':
         return <ViewportControl />
       case 'sessions':
         return <SessionManager />
       default:
-        return <PageBrowser />
+        return <LinkExplorer />
     }
   }
-
-  const showRefresh = activeTab === 'layout' || activeTab === 'forms'
 
   return (
     <div className="flex flex-col h-full">
@@ -100,21 +76,6 @@ export function RightPane() {
             )
           })}
         </div>
-        {showRefresh && (
-          <button
-            onClick={handleRefresh}
-            disabled={isLoadingLayout || isLoadingForms}
-            className="ml-auto mr-2 p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 flex-shrink-0"
-            title="更新"
-          >
-            <RefreshCw
-              className={clsx(
-                'w-4 h-4',
-                (isLoadingLayout || isLoadingForms) && 'animate-spin'
-              )}
-            />
-          </button>
-        )}
       </div>
 
       {/* タブコンテンツ */}

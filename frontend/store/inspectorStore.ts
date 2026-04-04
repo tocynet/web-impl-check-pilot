@@ -21,7 +21,7 @@ interface InspectorStore {
 }
 
 export const useInspectorStore = create<InspectorStore>((set) => ({
-  activeTab: 'pages',
+  activeTab: 'links',
   layoutNodes: [],
   forms: [],
   isLoadingLayout: false,

@@ -29,7 +29,16 @@ export interface ClaudeStreamMessage {
 export type ClaudeContent =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
-  | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean }
+  | { type: 'tool_result'; tool_use_id: string; content: string | ToolResultContent[]; is_error?: boolean }
+
+export interface ToolResultContent {
+  type: 'text' | 'image'
+  text?: string
+  source?: {
+    data: string
+    media_type?: string
+  }
+}
 
 export interface ClaudeCliServiceOptions {
   mcpConfigPath?: string
@@ -241,18 +250,28 @@ export class ClaudeCliService extends EventEmitter {
         const userContents = message.message?.content
         if (userContents && Array.isArray(userContents)) {
           for (const content of userContents) {
-            if (content.type === 'tool_result' && Array.isArray(content.content)) {
-              // tool_resultの中身を確認（画像データなど）
-              for (const item of content.content) {
-                if (item.type === 'image' && item.source?.data) {
-                  // 画像データを検出
-                  console.log('Image found in tool_result')
-                  this.emit('image', {
-                    tool_use_id: content.tool_use_id,
-                    data: item.source.data,
-                    media_type: item.source.media_type || 'image/png',
-                  })
+            if (content.type === 'tool_result') {
+              // tool_resultの中身を確認（テキスト、画像データなど）
+              if (Array.isArray(content.content)) {
+                for (const item of content.content) {
+                  if (item.type === 'text' && item.text) {
+                    // ツール結果のテキストをトークンとして送信（URL検出などに使用）
+                    console.log('Tool result text:', item.text.slice(0, 100))
+                    this.emit('token', item.text)
+                  } else if (item.type === 'image' && item.source?.data) {
+                    // 画像データを検出
+                    console.log('Image found in tool_result')
+                    this.emit('image', {
+                      tool_use_id: content.tool_use_id,
+                      data: item.source.data,
+                      media_type: item.source.media_type || 'image/png',
+                    })
+                  }
                 }
+              } else if (typeof content.content === 'string') {
+                // content が文字列の場合
+                console.log('Tool result string:', content.content.slice(0, 100))
+                this.emit('token', content.content)
               }
             }
           }

@@ -153,6 +153,11 @@ io.on('connection', (socket) => {
 
           // URLを追跡（navigate_pageの結果など）
           const urlPatterns = [
+            // MCP tool result: Successfully navigated to https://...
+            /Successfully\s+navigated\s+to\s+(https?:\/\/[^\s"'\]\.]+(?:\.[^\s"'\]]+)+[^\s"'\]]*)/i,
+            // Markdown形式: - **URL**: https://...
+            /\*\*URL\*\*[:\s]*(https?:\/\/[^\s"'\]\.]+(?:\.[^\s"'\]]+)+[^\s"'\]]*)/i,
+            // 通常形式
             /(?:navigat(?:ed|ing)\s+to|opened|current\s+URL|URL[:\s]+|ページ[:\s]+|アクセス[:\s]*)[:\s]*["']?(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)["']?/i,
             /(?:https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)(?:\s*に(?:遷移|移動|アクセス))/,
             /"url"\s*:\s*"(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)"/i,
@@ -160,12 +165,27 @@ io.on('connection', (socket) => {
           for (const pattern of urlPatterns) {
             const urlMatch = tokenBuffer.match(pattern)
             if (urlMatch) {
-              const newUrl = urlMatch[1] || urlMatch[0].match(/(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)/)?.[0]
+              // キャプチャグループがある場合はそれを使用、なければ全体からURL抽出
+              let newUrl: string | undefined = urlMatch[1]
+              if (!newUrl) {
+                const fullMatch = urlMatch[0].match(/(https?:\/\/[^\s"'\]\)]+|file:\/\/[^\s"'\]\)]+)/)
+                newUrl = fullMatch ? fullMatch[1] : undefined
+              }
+              // URLの末尾の余計な文字を除去
+              if (newUrl) {
+                newUrl = newUrl.replace(/[.,;:!?\)]+$/, '')
+              }
               if (newUrl && newUrl !== currentPageUrl) {
+                console.log('Page URL changed:', currentPageUrl, '->', newUrl)
                 currentPageUrl = newUrl
-                console.log('Current page URL:', currentPageUrl)
+                currentPageTitle = '' // 新しいページなのでタイトルをリセット
                 // ブラウザ状態を送信
                 socket.emit('browser:status', { connected: true, url: currentPageUrl })
+                // ページが変わったら解析結果フラグをリセット（クロール時に複数ページを処理するため）
+                dataSent = { links: dataSent.links, layout: false, forms: false, screenshot: false }
+                // ページ追加を通知
+                socket.emit('page:added', { url: currentPageUrl, sessionId })
+                console.log('Emitted page:added for:', currentPageUrl)
                 break
               }
             }
@@ -477,6 +497,322 @@ io.on('connection', (socket) => {
       service.sendMessage(
         `以下のCSSセレクタの要素を一時的にハイライトしてください。要素に赤い枠線（3px solid red）を追加し、3秒後に元に戻してください。JavaScriptで実装してください: ${cssSelector}`
       )
+    }
+  })
+
+  // URL遷移＋自動解析（Go機能）
+  socket.on('navigate:go', async ({ url, sessionId }) => {
+    console.log('Navigate to URL:', url)
+
+    try {
+      let service = getClaudeService(sessionId)
+
+      // サービスが起動していない場合は自動で起動
+      if (!service || !service.isRunning()) {
+        service = createClaudeService(sessionId)
+
+        // トークンバッファ（構造化データをパースするため）
+        let tokenBuffer = ''
+        let dataSent = { links: false, layout: false, forms: false, screenshot: false }
+        let currentPageUrl = url // 初期値として遷移先URLを設定
+        let currentPageTitle = ''
+        let lastCrawlProgress = { current: 0, total: 0 }
+
+        service.on('token', (token: string) => {
+          console.log('Sending token to client:', token.slice(0, 50))
+          socket.emit('chat:token', { token, sessionId })
+
+          // トークンを蓄積して構造化データをパースする
+          tokenBuffer += token
+
+          // JSON配列を検出してパース
+          const jsonMatch = tokenBuffer.match(/```json\s*(\[[\s\S]*?\])\s*```/i) ||
+                            tokenBuffer.match(/(\[\s*\{[\s\S]*?\}\s*\])/i)
+          if (jsonMatch) {
+            try {
+              const jsonStr = jsonMatch[1]
+              const data = JSON.parse(jsonStr)
+
+              if (Array.isArray(data) && data.length > 0) {
+                // リンク抽出結果
+                if (!dataSent.links && data[0].id?.startsWith('link-')) {
+                  console.log('Parsed links from response:', data.length)
+                  socket.emit('links:extract:result', { links: data })
+                  sessionService.updateLinks(sessionId, data).catch(console.error)
+                  dataSent.links = true
+                  tokenBuffer = ''
+                }
+                // レイアウト解析結果
+                else if (!dataSent.layout && data[0].id?.startsWith('node-') && data[0].tagName) {
+                  console.log('Parsed layout nodes from response:', data.length)
+                  socket.emit('inspect:layout:result', { nodes: data, url: currentPageUrl || undefined })
+                  if (currentPageUrl) {
+                    sessionService.updatePageLayoutNodes(sessionId, currentPageUrl, data).catch(console.error)
+                  }
+                  dataSent.layout = true
+                  tokenBuffer = ''
+                }
+                // フォーム解析結果
+                else if (!dataSent.forms && data[0].cssSelector && data[0].fields) {
+                  console.log('Parsed forms from response:', data.length)
+                  socket.emit('inspect:forms:result', { forms: data, url: currentPageUrl || undefined })
+                  if (currentPageUrl) {
+                    sessionService.updatePageForms(sessionId, currentPageUrl, data).catch(console.error)
+                  }
+                  dataSent.forms = true
+                  tokenBuffer = ''
+                }
+              }
+            } catch (e) {
+              // パース失敗、まだ不完全かもしれないので継続
+            }
+          }
+
+          // スクリーンショット（base64画像データ）を検出
+          if (!dataSent.screenshot) {
+            const screenshotMatch = tokenBuffer.match(/data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]{100,})/i)
+            if (screenshotMatch) {
+              const dataUrl = screenshotMatch[0]
+              console.log('Screenshot detected, sending to client')
+
+              const screenshot = {
+                id: uuidv4(),
+                filename: `screenshot-${Date.now()}.png`,
+                timestamp: new Date(),
+                path: '',
+                dataUrl: dataUrl,
+                sessionId: sessionId,
+                sourceUrl: currentPageUrl || undefined,
+                pageTitle: currentPageTitle || undefined,
+              }
+
+              socket.emit('screenshot:new', { screenshot })
+              dataSent.screenshot = true
+              tokenBuffer = tokenBuffer.replace(dataUrl, '[SCREENSHOT]')
+            }
+          }
+
+          // URLを追跡
+          const urlPatterns = [
+            // MCP tool result: Successfully navigated to https://...
+            /Successfully\s+navigated\s+to\s+(https?:\/\/[^\s"'\]\.]+(?:\.[^\s"'\]]+)+[^\s"'\]]*)/i,
+            // Markdown形式: - **URL**: https://...
+            /\*\*URL\*\*[:\s]*(https?:\/\/[^\s"'\]\.]+(?:\.[^\s"'\]]+)+[^\s"'\]]*)/i,
+            // 通常形式
+            /(?:navigat(?:ed|ing)\s+to|opened|current\s+URL|URL[:\s]+|ページ[:\s]+|アクセス[:\s]*)[:\s]*["']?(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)["']?/i,
+            /(?:https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)(?:\s*に(?:遷移|移動|アクセス))/,
+            /"url"\s*:\s*"(https?:\/\/[^\s"'\]]+|file:\/\/[^\s"'\]]+)"/i,
+          ]
+          for (const pattern of urlPatterns) {
+            const urlMatch = tokenBuffer.match(pattern)
+            if (urlMatch) {
+              // キャプチャグループがある場合はそれを使用、なければ全体からURL抽出
+              let newUrl: string | undefined = urlMatch[1]
+              if (!newUrl) {
+                const fullMatch = urlMatch[0].match(/(https?:\/\/[^\s"'\]\)]+|file:\/\/[^\s"'\]\)]+)/)
+                newUrl = fullMatch ? fullMatch[1] : undefined
+              }
+              // URLの末尾の余計な文字を除去
+              if (newUrl) {
+                newUrl = newUrl.replace(/[.,;:!?\)]+$/, '')
+              }
+              if (newUrl && newUrl !== currentPageUrl) {
+                console.log('Page URL changed:', currentPageUrl, '->', newUrl)
+                currentPageUrl = newUrl
+                currentPageTitle = '' // 新しいページなのでタイトルをリセット
+                socket.emit('browser:status', { connected: true, url: currentPageUrl })
+                // ページが変わったら解析結果フラグをリセット（クロール時に複数ページを処理するため）
+                dataSent = { links: dataSent.links, layout: false, forms: false, screenshot: false }
+                // ページ追加を通知
+                socket.emit('page:added', { url: currentPageUrl, sessionId })
+                console.log('Emitted page:added for:', currentPageUrl)
+                break
+              }
+            }
+          }
+
+          // タイトルを追跡
+          const titleMatch = tokenBuffer.match(/(?:title[:\s]+|タイトル[:\s]+|ページタイトル[:\s]+)["']?([^"'\n]+)["']?/i)
+          if (titleMatch) {
+            const newTitle = titleMatch[1].trim()
+            if (newTitle !== currentPageTitle) {
+              currentPageTitle = newTitle
+              if (currentPageUrl) {
+                sessionService.updatePageTitle(sessionId, currentPageUrl, currentPageTitle).catch(console.error)
+              }
+            }
+          }
+
+          // クロール進捗を検出
+          const progressPatterns = [
+            /(\d+)\s*番目.*?全(\d+)/,
+            /(\d+)\s*件目.*?全(\d+)/,
+            /(\d+)\s*[\/／]\s*(\d+)(?:\s*件|\s*URL|\s*ページ)?/,
+            /(?:URL|page|ページ)\s*(\d+)\s*(?:of|\/)\s*(\d+)/i,
+            /進捗[:\s]*(\d+)\s*[\/／]\s*(\d+)/,
+            /完了[:\s]*(\d+)\s*[\/／]\s*(\d+)/,
+          ]
+
+          let maxCurrent = 0
+          let detectedTotal = 0
+          for (const pattern of progressPatterns) {
+            const matches = tokenBuffer.matchAll(new RegExp(pattern, 'g'))
+            for (const match of matches) {
+              const current = parseInt(match[1], 10)
+              const total = parseInt(match[2], 10)
+              if (current > 0 && total > 0 && current <= total && current > maxCurrent) {
+                maxCurrent = current
+                detectedTotal = total
+              }
+            }
+          }
+
+          if (maxCurrent > lastCrawlProgress.current ||
+              (detectedTotal > 0 && detectedTotal !== lastCrawlProgress.total)) {
+            lastCrawlProgress = { current: maxCurrent, total: detectedTotal }
+            socket.emit('crawl:progress', { current: maxCurrent, total: detectedTotal })
+            console.log('Crawl progress:', maxCurrent, '/', detectedTotal)
+          }
+
+          // バッファが大きくなりすぎたらクリア
+          if (tokenBuffer.length > 500000) {
+            tokenBuffer = ''
+            dataSent = { links: false, layout: false, forms: false, screenshot: false }
+          }
+        })
+
+        service.on('done', () => {
+          tokenBuffer = ''
+          dataSent = { links: false, layout: false, forms: false, screenshot: false }
+          socket.emit('chat:done', { sessionId })
+        })
+
+        service.on('error', (error: string) => {
+          socket.emit('chat:error', { error, sessionId })
+        })
+
+        // 画像イベント（スクリーンショットなど）
+        service.on('image', async (imageData: { tool_use_id: string; data: string; media_type: string }) => {
+          console.log('Image received from Claude CLI')
+
+          const dataUrl = `data:${imageData.media_type};base64,${imageData.data}`
+
+          const screenshot = {
+            id: uuidv4(),
+            filename: `screenshot-${Date.now()}.png`,
+            timestamp: new Date(),
+            path: '',
+            dataUrl: dataUrl,
+            sessionId: sessionId,
+            sourceUrl: currentPageUrl || undefined,
+            pageTitle: currentPageTitle || undefined,
+          }
+
+          socket.emit('screenshot:new', { screenshot, url: currentPageUrl || undefined })
+          console.log('Screenshot sent to client:', screenshot.id)
+
+          // 永続化（ページベース）
+          try {
+            if (currentPageUrl) {
+              await sessionService.addScreenshotToPage(sessionId, currentPageUrl, screenshot)
+            }
+            console.log('Screenshot persisted:', screenshot.id)
+          } catch (err) {
+            console.error('Failed to persist screenshot:', err)
+          }
+        })
+
+        await service.start()
+      }
+
+      service.sendMessage(
+        `以下のURLに遷移して、スクリーンショット撮影、レイアウト解析、フォーム解析を実行してください。
+
+【URL】
+${url}
+
+【実行手順】
+1. navigate_pageでURLを開く
+2. ページが完全に読み込まれるまで待機
+3. take_screenshotでスクリーンショットを撮影
+4. evaluate_scriptで以下のレイアウト解析を実行:
+\`\`\`javascript
+(function() {
+  const blockTags = ['header', 'nav', 'main', 'section', 'article', 'aside', 'footer', 'div'];
+  let nodeId = 0;
+  function getSelector(el) {
+    if (el.id) return '#' + el.id;
+    let path = el.tagName.toLowerCase();
+    if (el.className) path += '.' + el.className.split(' ').filter(c => c).join('.');
+    return path;
+  }
+  function processElement(el, depth) {
+    if (depth > 3) return null;
+    const tagName = el.tagName.toLowerCase();
+    if (!blockTags.includes(tagName)) return null;
+    const children = [];
+    for (const child of el.children) {
+      const childNode = processElement(child, depth + 1);
+      if (childNode) children.push(childNode);
+    }
+    return {
+      id: 'node-' + (nodeId++),
+      tagName: tagName,
+      attributes: { id: el.id || undefined, className: el.className || undefined, ariaLabel: el.getAttribute('aria-label') || undefined, role: el.getAttribute('role') || undefined },
+      cssSelector: getSelector(el),
+      childCount: el.children.length,
+      children: children.length > 0 ? children : undefined,
+      isBlock: true
+    };
+  }
+  const results = [];
+  for (const child of document.body.children) {
+    const node = processElement(child, 0);
+    if (node) results.push(node);
+  }
+  return results;
+})()
+\`\`\`
+5. evaluate_scriptで以下のフォーム解析を実行:
+\`\`\`javascript
+(function() {
+  function getFieldLabel(field) {
+    if (field.id) { const labelFor = document.querySelector('label[for="' + field.id + '"]'); if (labelFor) return labelFor.textContent.trim(); }
+    const parentLabel = field.closest('label');
+    if (parentLabel) { const text = parentLabel.textContent.replace(field.value || '', '').trim(); if (text) return text; }
+    let prev = field.previousElementSibling;
+    while (prev) { if (prev.tagName.toLowerCase() === 'label') return prev.textContent.trim(); prev = prev.previousElementSibling; }
+    if (field.getAttribute('aria-label')) return field.getAttribute('aria-label');
+    if (field.placeholder) return field.placeholder;
+    if (field.name) return field.name;
+    return undefined;
+  }
+  const forms = document.querySelectorAll('form');
+  return Array.from(forms).map((form, formIdx) => {
+    const fields = form.querySelectorAll('input, select, textarea, button');
+    return {
+      id: form.id || undefined, name: form.name || undefined, action: form.action || undefined, method: form.method || 'get',
+      cssSelector: form.id ? '#' + form.id : 'form:nth-of-type(' + (formIdx + 1) + ')',
+      fields: Array.from(fields).map((field, fieldIdx) => {
+        const tagName = field.tagName.toLowerCase();
+        const type = field.type || (tagName === 'select' ? 'select' : tagName === 'textarea' ? 'textarea' : 'text');
+        let options;
+        if (tagName === 'select') { options = Array.from(field.options).map(opt => ({ value: opt.value, label: opt.textContent, selected: opt.selected })); }
+        return { type, tagName, name: field.name || undefined, id: field.id || undefined, label: getFieldLabel(field), value: field.value || undefined, placeholder: field.placeholder || undefined, required: field.required || false, disabled: field.disabled || false, checked: field.checked, options, cssSelector: field.id ? '#' + field.id : (field.name ? '[name="' + field.name + '"]' : tagName + ':nth-of-type(' + (fieldIdx + 1) + ')') };
+      })
+    };
+  });
+})()
+\`\`\`
+
+結果のレイアウトノードは[{"id":"node-0",...}]形式で、フォームは[{"cssSelector":"...",...}]形式で返してください。`
+      )
+    } catch (error) {
+      console.error('Error navigating to URL:', error)
+      socket.emit('chat:error', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        sessionId,
+      })
     }
   })
 

@@ -5,28 +5,54 @@ import { useLinkStore } from '@/store/linkStore'
 import { useWebSocketContext } from '@/providers'
 import { useConnectionStore } from '@/store/connectionStore'
 import { useToastStore } from '@/store/toastStore'
-import { Link2, Camera, Download, ExternalLink, RefreshCw, Play, Square, CheckCircle, Clock } from 'lucide-react'
+import { Link2, Camera, Download, ExternalLink, RefreshCw, Play, Square, CheckCircle, Clock, ArrowRight, Plus } from 'lucide-react'
 import clsx from 'clsx'
 
 export function LinkExplorer() {
-  const { links, transitions, isExtracting, isCrawling, crawlProgress, currentUrl, setLinks, setExtractingStatus, setCrawlingStatus, setCrawlProgress, clearLinks, exportLinkMap, addTransition, updateLinkScreenshot } = useLinkStore()
-  const { sendMessage, requestLinkExtract } = useWebSocketContext()
+  const { links, transitions, isExtracting, isCrawling, crawlProgress, currentUrl, setExtractingStatus, setCrawlingStatus, setCrawlProgress, exportLinkMap } = useLinkStore()
+  const { sendMessage, requestLinkExtract, navigateToUrl } = useWebSocketContext()
   const { sessionId } = useConnectionStore()
   const { addToast } = useToastStore()
 
   const [selectedLinks, setSelectedLinks] = useState<Set<string>>(new Set())
   const [filterExternal, setFilterExternal] = useState<boolean | null>(null)
+  const [inputUrl, setInputUrl] = useState('')
+  const [isNavigating, setIsNavigating] = useState(false)
 
-  // リンク抽出
+  // URL入力からGo
+  const handleGoToUrl = () => {
+    if (!inputUrl.trim()) {
+      addToast('error', 'URLを入力してください')
+      return
+    }
+    if (!sessionId) {
+      addToast('error', 'セッションが接続されていません')
+      return
+    }
+
+    let url = inputUrl.trim()
+    // プロトコルがなければhttps://を追加
+    if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('file://')) {
+      url = 'https://' + url
+    }
+
+    setIsNavigating(true)
+    navigateToUrl(url)
+    addToast('success', `${url} に遷移します`)
+
+    // 遷移完了後にリセット（タイムアウトで仮対応）
+    setTimeout(() => setIsNavigating(false), 5000)
+  }
+
+  // リンク抽出（追加で抽出）
   const handleExtractLinks = () => {
     if (!sessionId) {
       addToast('error', 'セッションが接続されていません')
       return
     }
 
-    clearLinks()
     requestLinkExtract()
-    addToast('success', 'リンク抽出を開始しました')
+    addToast('success', '現在のページのリンクを抽出中...')
   }
 
   // 選択したリンクをクロール
@@ -71,18 +97,16 @@ ${urlList}
     }
 
     setSelectedLinks(new Set(internalLinks.map((l) => l.id)))
-    handleCrawlSelected()
+    setTimeout(() => handleCrawlSelected(), 0)
   }
 
-  // 個別スクショ撮影
-  const handleCaptureLink = (linkId: string) => {
+  // 個別でGoして解析
+  const handleGoToLink = (linkId: string) => {
     const link = links.find((l) => l.id === linkId)
     if (!link || !sessionId) return
 
-    sendMessage(
-      `${link.absoluteUrl} に遷移してスクリーンショットを撮影してください。navigate_pageでURLを開き、take_screenshotで撮影してください。`
-    )
-    addToast('success', 'スクリーンショット撮影を開始しました')
+    navigateToUrl(link.absoluteUrl)
+    addToast('success', `${link.absoluteUrl} に遷移します`)
   }
 
   // リンクマップをエクスポート
@@ -131,16 +155,47 @@ ${urlList}
 
   return (
     <div className="h-full flex flex-col">
+      {/* URL入力欄 */}
+      <div className="p-3 border-b border-gray-200 bg-gray-50">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={inputUrl}
+            onChange={(e) => setInputUrl(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleGoToUrl()}
+            placeholder="https://example.com"
+            className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          />
+          <button
+            onClick={handleGoToUrl}
+            disabled={isNavigating || !inputUrl.trim()}
+            className="flex items-center gap-1 px-4 py-2 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isNavigating ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <ArrowRight className="w-4 h-4" />
+            )}
+            <span>Go</span>
+          </button>
+        </div>
+        {currentUrl && (
+          <div className="mt-2 text-xs text-gray-500 truncate">
+            現在: {currentUrl}
+          </div>
+        )}
+      </div>
+
       {/* アクションバー */}
       <div className="p-3 border-b border-gray-200 space-y-2">
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <button
             onClick={handleExtractLinks}
             disabled={isExtracting}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+            className="flex items-center gap-1 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
           >
-            {isExtracting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-            <span>リンク抽出</span>
+            {isExtracting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+            <span>現在のページのリンクを追加で抽出</span>
           </button>
           {links.length > 0 && (
             <>
@@ -157,7 +212,7 @@ ${urlList}
                 className="flex items-center gap-1 px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg"
               >
                 <Download className="w-4 h-4" />
-                <span>JSON出力</span>
+                <span>JSON</span>
               </button>
             </>
           )}
@@ -207,7 +262,7 @@ ${urlList}
             <div className="mt-1 h-1.5 bg-blue-200 rounded-full overflow-hidden">
               <div
                 className="h-full bg-blue-600 transition-all"
-                style={{ width: `${(crawlProgress.current / crawlProgress.total) * 100}%` }}
+                style={{ width: `${crawlProgress.total > 0 ? (crawlProgress.current / crawlProgress.total) * 100 : 0}%` }}
               />
             </div>
           </div>
@@ -220,7 +275,7 @@ ${urlList}
           <div className="flex flex-col items-center justify-center h-40 text-gray-400 text-sm">
             <Link2 className="w-8 h-8 mb-2" />
             <p>リンクがありません</p>
-            <p className="text-xs mt-1">「リンク抽出」を実行してください</p>
+            <p className="text-xs mt-1">URLを入力してGoするか、リンク抽出を実行してください</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
@@ -277,11 +332,11 @@ ${urlList}
                   <div className="text-xs text-gray-500 truncate">{link.absoluteUrl}</div>
                 </div>
                 <button
-                  onClick={() => handleCaptureLink(link.id)}
+                  onClick={() => handleGoToLink(link.id)}
                   className="p-1.5 hover:bg-gray-200 rounded flex-shrink-0"
-                  title="スクショ撮影"
+                  title="このURLに遷移して解析"
                 >
-                  <Camera className="w-4 h-4 text-gray-500" />
+                  <ArrowRight className="w-4 h-4 text-gray-500" />
                 </button>
               </div>
             ))}

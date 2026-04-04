@@ -43,8 +43,8 @@ export interface Screenshot {
   viewportSize?: { width: number; height: number }
 }
 
-// インスペクタータブ
-export type InspectorTab = 'pages' | 'layout' | 'forms' | 'links' | 'screenshots' | 'formFill' | 'viewport' | 'sessions'
+// インスペクタータブ（4タブ構成）
+export type InspectorTab = 'links' | 'pages' | 'viewport' | 'sessions'
 
 // リンク関連
 export interface ExtractedLink {

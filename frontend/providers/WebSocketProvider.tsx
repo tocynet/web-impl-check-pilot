@@ -24,6 +24,8 @@ interface WebSocketContextType {
   requestFormsInspect: () => void
   requestLinkExtract: () => void
   highlightElement: (cssSelector: string) => void
+  // ナビゲーション（Go機能）
+  navigateToUrl: (url: string) => void
   // セッション管理
   requestSessionList: () => void
   loadSession: (sessionId: string) => void
@@ -149,6 +151,16 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       if (current >= total) {
         linkStore.setCrawlingStatus(false)
         addToast('success', `${total}件のクロールが完了しました`)
+      }
+    })
+
+    // ページ追加イベント（クロール時など）
+    socket.on('page:added', ({ url }) => {
+      console.log('Page added:', url)
+      const pageStore = usePageStore.getState()
+      // ページが存在しなければ追加
+      if (!pageStore.pages[url]) {
+        pageStore.addPage(url)
       }
     })
 
@@ -292,6 +304,14 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     }
   }, [sessionId, setExtractingStatus])
 
+  // URLに遷移して自動でスクショ・解析を実行
+  const navigateToUrl = useCallback((url: string) => {
+    if (socketRef.current && sessionId) {
+      setLoading(true)
+      socketRef.current.emit('navigate:go', { url, sessionId })
+    }
+  }, [sessionId, setLoading])
+
   // セッション管理関数
   const requestSessionList = useCallback(() => {
     if (socketRef.current) {
@@ -327,6 +347,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     requestFormsInspect,
     requestLinkExtract,
     highlightElement,
+    navigateToUrl,
     requestSessionList,
     loadSession,
     deleteSession,
