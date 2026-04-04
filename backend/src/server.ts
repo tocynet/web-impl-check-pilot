@@ -726,7 +726,7 @@ io.on('connection', (socket) => {
       }
 
       service.sendMessage(
-        `以下のURLに遷移して、スクリーンショット撮影、レイアウト解析、フォーム解析を実行してください。
+        `以下のURLに遷移して、スクリーンショット撮影、レイアウト解析、フォーム解析、リンク抽出を実行してください。
 
 【URL】
 ${url}
@@ -804,8 +804,20 @@ ${url}
   });
 })()
 \`\`\`
+6. evaluate_scriptで以下のリンク抽出を実行:
+\`\`\`javascript
+Array.from(document.querySelectorAll('a[href]')).map((a, i) => ({
+  id: 'link-' + i,
+  url: a.href,
+  text: a.textContent?.trim() || '',
+  href: a.getAttribute('href') || '',
+  absoluteUrl: a.href,
+  cssSelector: a.id ? '#' + a.id : 'a[href="' + a.getAttribute('href') + '"]',
+  isExternal: a.hostname !== window.location.hostname
+}))
+\`\`\`
 
-結果のレイアウトノードは[{"id":"node-0",...}]形式で、フォームは[{"cssSelector":"...",...}]形式で返してください。`
+結果のレイアウトノードは[{"id":"node-0",...}]形式で、フォームは[{"cssSelector":"...",...}]形式で、リンクは[{"id":"link-0",...}]形式で返してください。`
       )
     } catch (error) {
       console.error('Error navigating to URL:', error)
