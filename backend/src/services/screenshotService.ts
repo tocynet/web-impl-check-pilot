@@ -71,8 +71,15 @@ export async function getScreenshots(sessionId: string): Promise<Screenshot[]> {
 }
 
 export async function getScreenshotData(filePath: string): Promise<string> {
-  const buffer = await fs.readFile(filePath)
-  return `data:image/png;base64,${buffer.toString('base64')}`
+  // 相対パス（screenshots/sessionId/filename）の場合は絶対パスに変換
+  const absolutePath = path.isAbsolute(filePath)
+    ? filePath
+    : path.resolve(process.cwd(), filePath)
+
+  const buffer = await fs.readFile(absolutePath)
+  const ext = path.extname(absolutePath).slice(1)
+  const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext || 'png'}`
+  return `data:${mimeType};base64,${buffer.toString('base64')}`
 }
 
 export async function deleteScreenshot(filePath: string): Promise<void> {

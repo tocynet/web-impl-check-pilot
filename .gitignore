@@ -42,3 +42,12 @@ sessions/
 *.tmp
 *.temp
 .cache/
+
+# Chrome data
+chrome-data/
+
+# PID files
+.pid/
+
+# TypeScript build info
+*.tsbuildinfo

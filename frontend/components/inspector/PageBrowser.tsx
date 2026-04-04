@@ -1,13 +1,98 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { usePageStore } from '@/store/pageStore'
 import { useWebSocketContext } from '@/providers'
 import { useConnectionStore } from '@/store/connectionStore'
 import { useToastStore } from '@/store/toastStore'
-import { Globe, Layout, FileText, Image, ChevronRight, ChevronDown, Clock, ArrowLeft, Camera, RefreshCw, FormInput, Eye, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Globe, Layout, FileText, Image, ChevronRight, ChevronDown, Clock, ArrowLeft, Camera, RefreshCw, FormInput, Eye, X, ZoomIn, ZoomOut, Loader2 } from 'lucide-react'
 import clsx from 'clsx'
-import type { PageData, LayoutNode, FormData as FormDataType, FormField } from '@/types'
+import type { PageData, LayoutNode, FormData as FormDataType, FormField, Screenshot } from '@/types'
+
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4001'
+
+// スクリーンショットのdataUrlをキャッシュ
+const screenshotCache = new Map<string, string>()
+
+// スクリーンショット画像コンポーネント
+function ScreenshotImage({ screenshot, className, onClick }: {
+  screenshot: Screenshot
+  className?: string
+  onClick?: () => void
+}) {
+  const [dataUrl, setDataUrl] = useState<string | null>(screenshot.dataUrl || null)
+  const [loading, setLoading] = useState(!screenshot.dataUrl && !!screenshot.path)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    // dataUrlがある場合はそれを使用
+    if (screenshot.dataUrl) {
+      setDataUrl(screenshot.dataUrl)
+      setLoading(false)
+      return
+    }
+
+    // pathがない場合は何もしない
+    if (!screenshot.path) {
+      setLoading(false)
+      return
+    }
+
+    // キャッシュをチェック
+    const cached = screenshotCache.get(screenshot.path)
+    if (cached) {
+      setDataUrl(cached)
+      setLoading(false)
+      return
+    }
+
+    // APIから取得
+    const fetchScreenshot = async () => {
+      try {
+        setLoading(true)
+        const response = await fetch(`${BACKEND_URL}/api/screenshots/by-path?path=${encodeURIComponent(screenshot.path)}`)
+        if (!response.ok) throw new Error('Failed to fetch screenshot')
+        const data = await response.json()
+        if (data.dataUrl) {
+          screenshotCache.set(screenshot.path, data.dataUrl)
+          setDataUrl(data.dataUrl)
+        }
+      } catch (err) {
+        console.error('Failed to load screenshot:', err)
+        setError(true)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchScreenshot()
+  }, [screenshot.dataUrl, screenshot.path])
+
+  if (loading) {
+    return (
+      <div className={clsx('flex items-center justify-center bg-gray-100', className)}>
+        <Loader2 className="w-6 h-6 text-gray-400 animate-spin" />
+      </div>
+    )
+  }
+
+  if (error || !dataUrl) {
+    return (
+      <div className={clsx('flex items-center justify-center bg-gray-100', className)}>
+        <Image className="w-8 h-8 text-gray-300" />
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={dataUrl}
+      alt={screenshot.filename}
+      className={className}
+      onClick={onClick}
+    />
+  )
+}
 
 // ページ一覧アイテム
 interface PageItemProps {
@@ -239,14 +324,10 @@ function ScreenshotPreview({ screenshots, onClose }: { screenshots: PageData['sc
       </div>
 
       <div className="max-w-[90vw] max-h-[90vh] overflow-auto">
-        {current.dataUrl && (
-          <img
-            src={current.dataUrl}
-            alt={current.filename}
-            style={{ width: `${zoom}%` }}
-            className="mx-auto"
-          />
-        )}
+        <ScreenshotImage
+          screenshot={current}
+          className="mx-auto"
+        />
       </div>
 
       {screenshots.length > 1 && (
@@ -376,17 +457,10 @@ function PageDetailView({ page, onBack }: { page: PageData, onBack: () => void }
                     className="relative group cursor-pointer border border-gray-200 rounded overflow-hidden"
                     onClick={() => setShowPreview(true)}
                   >
-                    {ss.dataUrl ? (
-                      <img
-                        src={ss.dataUrl}
-                        alt={ss.filename}
-                        className="w-full h-24 object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-24 bg-gray-100 flex items-center justify-center">
-                        <Image className="w-8 h-8 text-gray-300" />
-                      </div>
-                    )}
+                    <ScreenshotImage
+                      screenshot={ss}
+                      className="w-full h-24 object-cover"
+                    />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                       <Eye className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                     </div>

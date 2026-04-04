@@ -14,9 +14,16 @@ import type {
 } from '../types/index.js'
 
 const SESSIONS_DIR = path.resolve(process.cwd(), 'sessions')
+const SCREENSHOTS_DIR = path.resolve(process.cwd(), 'screenshots')
 
 async function ensureSessionsDir(): Promise<void> {
   await fs.mkdir(SESSIONS_DIR, { recursive: true })
+}
+
+async function ensureScreenshotsDir(sessionId: string): Promise<string> {
+  const dir = path.join(SCREENSHOTS_DIR, sessionId)
+  await fs.mkdir(dir, { recursive: true })
+  return dir
 }
 
 // URLを正規化（クエリパラメータを除去、末尾スラッシュを統一）
@@ -136,19 +143,73 @@ export async function addChatMessage(sessionId: string, message: ChatMessage): P
   }
 }
 
-// ページにスクリーンショットを追加
+// Base64データをファイルに保存
+export async function saveScreenshotFile(
+  sessionId: string,
+  screenshotId: string,
+  dataUrl: string
+): Promise<string> {
+  const dir = await ensureScreenshotsDir(sessionId)
+
+  // data:image/png;base64,... 形式からBase64部分を抽出
+  const matches = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/)
+  if (!matches) {
+    throw new Error('Invalid data URL format')
+  }
+
+  const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1]
+  const base64Data = matches[2]
+  const filename = `${screenshotId}.${ext}`
+  const filePath = path.join(dir, filename)
+
+  // Base64をデコードしてファイルに書き込み
+  const buffer = Buffer.from(base64Data, 'base64')
+  await fs.writeFile(filePath, buffer)
+
+  // 相対パスを返す（screenshots/sessionId/filename）
+  return `screenshots/${sessionId}/${filename}`
+}
+
+// スクリーンショットファイルを読み込んでBase64として返す
+export async function loadScreenshotFile(relativePath: string): Promise<string | null> {
+  const filePath = path.resolve(process.cwd(), relativePath)
+
+  try {
+    const buffer = await fs.readFile(filePath)
+    const ext = path.extname(filePath).slice(1)
+    const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
+    const base64 = buffer.toString('base64')
+    return `data:${mimeType};base64,${base64}`
+  } catch {
+    return null
+  }
+}
+
+// ページにスクリーンショットを追加（dataUrlをファイルに保存）
 export async function addScreenshotToPage(
   sessionId: string,
   url: string,
-  screenshot: Screenshot
-): Promise<void> {
+  screenshot: Screenshot & { dataUrl?: string }
+): Promise<Screenshot> {
   const session = await getSession(sessionId)
-  if (session) {
-    const page = getOrCreatePage(session, url)
-    page.screenshots.push(screenshot)
-    page.lastVisited = new Date()
-    await saveSession(session)
+  if (!session) {
+    throw new Error('Session not found')
   }
+
+  // dataUrlがあればファイルに保存
+  if (screenshot.dataUrl) {
+    const relativePath = await saveScreenshotFile(sessionId, screenshot.id, screenshot.dataUrl)
+    screenshot.path = relativePath
+    // dataUrlはセッションデータには保存しない
+    delete screenshot.dataUrl
+  }
+
+  const page = getOrCreatePage(session, url)
+  page.screenshots.push(screenshot as Screenshot)
+  page.lastVisited = new Date()
+  await saveSession(session)
+
+  return screenshot as Screenshot
 }
 
 // ページにレイアウトノードを設定

@@ -36,7 +36,7 @@ export interface Screenshot {
   filename: string
   timestamp: Date
   path: string
-  dataUrl: string
+  dataUrl?: string  // オプショナル（リクエスト時に動的に取得）
   sessionId: string
   sourceUrl?: string
   pageTitle?: string

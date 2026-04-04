@@ -22,6 +22,21 @@ router.get('/session/:sessionId', async (req, res) => {
   }
 })
 
+// スクリーンショットをパスから取得（dataUrl付き）
+router.get('/by-path', async (req, res) => {
+  try {
+    const { path: screenshotPath } = req.query
+    if (!screenshotPath || typeof screenshotPath !== 'string') {
+      return res.status(400).json({ error: 'path query parameter is required' })
+    }
+
+    const dataUrl = await screenshotService.getScreenshotData(screenshotPath)
+    res.json({ dataUrl })
+  } catch (error) {
+    res.status(404).json({ error: 'Screenshot not found' })
+  }
+})
+
 // スクリーンショット画像取得
 router.get('/:sessionId/:filename', async (req, res) => {
   try {

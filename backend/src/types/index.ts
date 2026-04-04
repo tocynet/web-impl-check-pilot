@@ -76,8 +76,11 @@ export interface Screenshot {
   id: string
   filename: string
   timestamp: Date
-  path: string
+  path: string           // ファイルパス（バックエンド相対）
   sessionId: string
+  sourceUrl?: string     // 撮影時のURL
+  pageTitle?: string     // ページタイトル
+  // dataUrlは永続化時には保存しない（リクエスト時に動的に読み込む）
 }
 
 export interface LayoutNode {
