@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# TestPilot デーモン管理スクリプト
+# Web Flow Sequencer デーモン管理スクリプト
 # 使用方法: ./scripts/daemon.sh [start|stop|restart|status|logs]
 #
 
@@ -237,7 +237,7 @@ cmd_start() {
             start_frontend
             ;;
         all|*)
-            log_info "TestPilot デーモンを起動しています..."
+            log_info "Web Flow Sequencer デーモンを起動しています..."
             ensure_dirs
             check_dependencies
             start_backend
@@ -264,7 +264,7 @@ cmd_stop() {
             stop_frontend
             ;;
         all|*)
-            log_info "TestPilot デーモンを停止しています..."
+            log_info "Web Flow Sequencer デーモンを停止しています..."
             stop_frontend
             stop_backend
             log_success "デーモン停止完了"
@@ -299,7 +299,7 @@ cmd_restart() {
 
 # ステータス確認
 cmd_status() {
-    echo "=== TestPilot デーモンステータス ==="
+    echo "=== Web Flow Sequencer デーモンステータス ==="
     echo ""
 
     # Frontend
@@ -346,7 +346,7 @@ cmd_logs() {
 # ヘルプ表示
 cmd_help() {
     cat << EOF
-TestPilot デーモン管理スクリプト
+Web Flow Sequencer デーモン管理スクリプト
 
 使用方法:
   $0 <command> [target]

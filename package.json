@@ -1,8 +1,8 @@
 {
-  "name": "test-pilot",
+  "name": "web-flow-sequencer",
   "version": "0.1.0",
   "private": true,
-  "description": "自然言語でWebテスト自動化を操作するブラウザ補助ツール",
+  "description": "Web Flow Sequencer - Webサービスのフロー確認・テスト自動化補助ツール",
   "scripts": {
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "npm run dev --workspace=frontend",
