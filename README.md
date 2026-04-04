@@ -1,6 +1,6 @@
-# TestPilot - Webサービス テスト自動化補助ツール
+# Web Flow Sequencer - Webサービス フロー確認・テスト自動化補助ツール
 
-自然言語でWebサービスのテスト自動化を操作できるブラウザ補助ツール。
+自然言語でWebサービスのフロー確認・テスト自動化を操作できるブラウザ補助ツール。
 Claude CLI と Chrome DevTools MCP を活用し、ブラウザ操作・スクリーンショット管理・UI要素の可視化を統合したWebインターフェースを提供します。
 
 ## 特徴
@@ -144,7 +144,7 @@ npm run dev
 ## プロジェクト構成
 
 ```
-web-impl-check-pilot/
+web-flow-sequencer/
 ├── backend/              # Express + socket.io サーバー
 │   ├── src/
 │   │   ├── server.ts     # WebSocketハンドラ、イベント処理

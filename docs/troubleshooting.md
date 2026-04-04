@@ -1,28 +1,34 @@
-# TestPilot トラブルシューティング
+# Web Flow Sequencer トラブルシューティング
 
 ## 接続関連
 
-### ヘッダーに「切断」と表示される
+### ステータスバーに「切断」と表示される
 
 **原因**: バックエンドサーバーに接続できていません。
 
 **解決方法**:
-1. バックエンドサーバーが起動しているか確認
+1. サーバーが起動しているか確認
    ```bash
-   cd backend && npm run dev
+   ./scripts/daemon.sh status
    ```
 2. ポート4001が使用されていないか確認
    ```bash
    lsof -i :4001
    ```
-3. フロントエンドの `.env.local` の `NEXT_PUBLIC_BACKEND_URL` が正しいか確認
+3. サーバーを再起動
+   ```bash
+   ./scripts/daemon.sh restart
+   ```
 
-### 「サーバーに接続できません」トーストが表示される
+### WebSocket接続エラー
 
 **原因**: WebSocket接続に失敗しています。
 
 **解決方法**:
 1. バックエンドサーバーのログを確認
+   ```bash
+   ./scripts/daemon.sh logs backend
+   ```
 2. CORSエラーの場合、`backend/src/server.ts` の `allowedOrigins` にアクセス元を追加
    ```typescript
    const allowedOrigins = [
@@ -33,7 +39,7 @@
 
 ## Chrome DevTools MCP 関連
 
-### MCPツールが「failed」状態になる
+### Chromeに接続できない
 
 **原因**: Chrome DevTools MCPがChromeに接続できていません。
 
@@ -49,37 +55,16 @@
    ```
 3. 既存のChromeプロセスをすべて終了してから再起動
 
-### 「Permission request received」後に応答がない
+### ページ遷移後に応答がない
 
-**原因**: パーミッションダイアログで承認していない、またはsync_claudeとの連携に問題があります。
+**原因**: Claude CLIがツール承認待ちの状態になっています。
 
 **解決方法**:
-1. ブラウザのコンソールでエラーを確認
-2. パーミッションダイアログが表示されたら「許可」をクリック
-3. sync_claudeが起動しているか確認
+1. Claude CLI側でパーミッション自動承認が設定されているか確認
+2. バックエンドログでエラーを確認
    ```bash
-   curl http://localhost:4002/health
+   ./scripts/daemon.sh logs backend
    ```
-
-## パーミッション関連
-
-### パーミッションダイアログが表示されない
-
-**原因**: WebSocketでイベントを受信できていません。
-
-**解決方法**:
-1. ブラウザのコンソールで以下のログを確認:
-   - `Permission request received in WebSocket Provider: {...}`
-   - `PermissionDialogContainer render, pendingRequests: 1 [...]`
-2. WebSocket接続状態を確認（ヘッダーの接続状態）
-3. バックエンドログで `Broadcasting permission request:` を確認
-
-### 「常に許可」したツールを再度確認した���
-
-**原因**: sync_claudeの自動承認リストに追加されています。
-
-**解決方法**:
-sync_claudeの設定ファイルまたはAPIで自動承認リストを確認・編集してください。
 
 ## チャット関連
 
@@ -88,26 +73,22 @@ sync_claudeの設定ファイルまたはAPIで自動承認リストを確認・
 **原因**: Claude CLIが起動していない、またはエラーが発生しています。
 
 **解決方法**:
-1. バックエンドログで `Chat message received:` を確認
-2. sync_claudeが起動している��確認
-3. Claude CLIの認証状態を確認
+1. バックエンドログを確認
+   ```bash
+   ./scripts/daemon.sh logs backend
+   ```
+2. Claude CLIの認証状態を確認
+   ```bash
+   claude --version
+   ```
 
 ### 応答が途中で止まる
 
-**原因**: ツール承認待ちの状態になっています。
-
-**解決方法**:
-1. パーミッションダイアログを確認して承認
-2. バックエンドログで `Tool use:` を確認
-
-### 「エラーが発生しました」トーストが表示される
-
-**原因**: Claude CLIまたはMCPでエラーが発生しています。
+**原因**: ツール実行中にエラーが発生しています。
 
 **解決方法**:
 1. バックエンドログでエラー詳細を確認
-2. sync_claudeのログを確認
-3. MCPの接続状態を確認
+2. Chromeのリモートデバッグ接続を確認
 
 ## スクリーンショット関連
 
@@ -120,6 +101,14 @@ sync_claudeの設定ファイルまたはAPIで自動承認リストを確認・
 2. ディレクトリの書き込み権限を確認
 3. バックエンドログでエラーを確認
 
+### スクリーンショットが古い
+
+**原因**: キャッシュされた画像が表示されています。
+
+**解決方法**:
+1. ブラウザをハードリロード（Cmd+Shift+R / Ctrl+Shift+R）
+2. 新しいスクリーンショットを撮影
+
 ## ネットワーク関連
 
 ### LAN経由でアクセスできない
@@ -128,26 +117,32 @@ sync_claudeの設定ファイルまたはAPIで自動承認リストを確認・
 
 **解決方法**:
 1. バックエンドの `allowedOrigins` にアクセス元IPを追加
-2. フロントエンドの `NEXT_PUBLIC_BACKEND_URL` をLAN IPに変更
+2. フロントエンドの環境変数 `NEXT_PUBLIC_BACKEND_URL` をLAN IPに変更
 3. ファイアウォールでポート4000, 4001を許可
 
 ## ログの確認方法
 
-### バックエンドログ
+### デーモンログ
 
 ```bash
-cd backend && npm run dev
+# 全てのログ
+./scripts/daemon.sh logs
+
+# バックエンドのみ
+./scripts/daemon.sh logs backend
+
+# フロントエンドのみ
+./scripts/daemon.sh logs frontend
 ```
 
-コンソールに出力されます。
+### ログファイルの場所
 
-### フロントエンドログ
+- バックエンド: `logs/backend.log`, `logs/backend.error.log`
+- フロントエンド: `logs/frontend.log`, `logs/frontend.error.log`
 
-ブラウザの開発者ツール > Console タブ
+### ブラウザコンソール
 
-### sync_claude ログ
-
-sync_claudeを起動したターミナルで確認できます。
+ブラウザの開発者ツール > Console タブで確認できます。
 
 ## よくある質問
 
@@ -155,14 +150,23 @@ sync_claudeを起動したターミナルで確認できます。
 
 A: `mcp_config.json` ファイルで設定します。
 
-### Q: 自動承認をリセットするには？
-
-A: sync_claudeの設定��編集するか、再起動してください。
-
 ### Q: 複数のブラウザタブを操作できますか？
 
 A: はい、MCPの `list_pages` ツールでタブ一覧を取得し、`select_page` で切り替えできます。
 
 ### Q: セッションデータはどこに保存されますか？
 
-A: `data/sessions/` ディレクトリにJSON形式で保存されます。
+A: `sessions/` ディレクトリにJSON形式で保存されます。スクリーンショットは `data/screenshots/` に保存されます。
+
+### Q: デーモンを完全に停止するには？
+
+A: 以下を実行してください：
+```bash
+./scripts/daemon.sh stop
+```
+
+ポートがまだ使用中の場合：
+```bash
+lsof -ti :4000 | xargs kill -9
+lsof -ti :4001 | xargs kill -9
+```
