@@ -135,7 +135,7 @@ function FormGroup({ form, onFocusField, onCopy }: FormGroupProps) {
 export function FormInspector() {
   const { forms, isLoadingForms } = useInspectorStore()
   const { addToast } = useToastStore()
-  const { highlightElement } = useWebSocketContext()
+  const { highlightElement, requestFormsInspect } = useWebSocketContext()
 
   const handleFocusField = (selector: string) => {
     highlightElement(selector)
@@ -161,8 +161,14 @@ export function FormInspector() {
 
   if (forms.length === 0) {
     return (
-      <div className="flex items-center justify-center h-40 text-gray-400 text-sm">
-        フォームが見つかりません
+      <div className="flex flex-col items-center justify-center h-40 text-gray-400 text-sm gap-3">
+        <p>フォームが見つかりません</p>
+        <button
+          onClick={requestFormsInspect}
+          className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm"
+        >
+          フォーム解析を開始
+        </button>
       </div>
     )
   }

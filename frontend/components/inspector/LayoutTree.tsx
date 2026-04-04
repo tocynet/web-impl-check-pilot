@@ -113,7 +113,7 @@ function LayoutTreeNode({ node, depth, onHighlight, onCopy }: LayoutTreeNodeProp
 export function LayoutTree() {
   const { layoutNodes, isLoadingLayout, setHighlightedSelector } = useInspectorStore()
   const { addToast } = useToastStore()
-  const { highlightElement } = useWebSocketContext()
+  const { highlightElement, requestLayoutInspect } = useWebSocketContext()
 
   const handleCopy = async (selector: string) => {
     try {
@@ -142,8 +142,14 @@ export function LayoutTree() {
 
   if (layoutNodes.length === 0) {
     return (
-      <div className="flex items-center justify-center h-40 text-gray-400 text-sm">
-        レイアウト情報がありません
+      <div className="flex flex-col items-center justify-center h-40 text-gray-400 text-sm gap-3">
+        <p>レイアウト情報がありません</p>
+        <button
+          onClick={requestLayoutInspect}
+          className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm"
+        >
+          レイアウト解析を開始
+        </button>
       </div>
     )
   }

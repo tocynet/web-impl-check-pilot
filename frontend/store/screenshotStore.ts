@@ -12,6 +12,7 @@ interface ScreenshotStore {
   deleteAllScreenshots: () => void
   toggleDrawer: () => void
   setDrawerOpen: (open: boolean) => void
+  setScreenshots: (screenshots: Screenshot[]) => void
 }
 
 export const useScreenshotStore = create<ScreenshotStore>((set) => ({
@@ -47,5 +48,9 @@ export const useScreenshotStore = create<ScreenshotStore>((set) => ({
 
   setDrawerOpen: (open) => {
     set({ isDrawerOpen: open })
+  },
+
+  setScreenshots: (screenshots) => {
+    set({ screenshots, selectedId: screenshots.length > 0 ? screenshots[0].id : null })
   },
 }))

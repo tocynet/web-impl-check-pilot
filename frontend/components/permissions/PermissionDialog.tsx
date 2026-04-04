@@ -145,7 +145,11 @@ export function PermissionDialogContainer() {
   if (!currentRequest) return null
 
   const handleClose = () => {
-    setDismissedIds((prev) => new Set([...prev, currentRequest.id]))
+    setDismissedIds((prev) => {
+      const newSet = new Set(prev)
+      newSet.add(currentRequest.id)
+      return newSet
+    })
   }
 
   return <PermissionDialog request={currentRequest} onClose={handleClose} />

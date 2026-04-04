@@ -1,14 +1,24 @@
+// 画面（URL）単位のデータ
+export interface PageData {
+  url: string
+  title?: string
+  lastVisited: Date
+  screenshots: Screenshot[]
+  layoutNodes: LayoutNode[]
+  forms: FormData[]
+  formInputHistory: FormInputHistory[]
+}
+
 // セッション関連
 export interface Session {
   id: string
   createdAt: Date
-  targetUrl: string
-  screenshots: Screenshot[]
+  updatedAt: Date
+  name?: string
   chatHistory: ChatMessage[]
-  inspectedElements: {
-    layout: LayoutNode[]
-    forms: FormData[]
-  }
+  pages: Record<string, PageData>
+  links: ExtractedLink[]
+  viewport?: ViewportPreset
 }
 
 // チャット関連
@@ -34,7 +44,7 @@ export interface Screenshot {
 }
 
 // インスペクタータブ
-export type InspectorTab = 'layout' | 'forms' | 'links' | 'screenshots' | 'formFill' | 'viewport'
+export type InspectorTab = 'pages' | 'layout' | 'forms' | 'links' | 'screenshots' | 'formFill' | 'viewport' | 'sessions'
 
 // リンク関連
 export interface ExtractedLink {

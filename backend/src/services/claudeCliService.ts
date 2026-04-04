@@ -237,7 +237,26 @@ export class ClaudeCliService extends EventEmitter {
         break
 
       case 'user':
-        // ユーザーメッセージのエコー
+        // ユーザーメッセージ（tool_resultを含む）
+        const userContents = message.message?.content
+        if (userContents && Array.isArray(userContents)) {
+          for (const content of userContents) {
+            if (content.type === 'tool_result' && Array.isArray(content.content)) {
+              // tool_resultの中身を確認（画像データなど）
+              for (const item of content.content) {
+                if (item.type === 'image' && item.source?.data) {
+                  // 画像データを検出
+                  console.log('Image found in tool_result')
+                  this.emit('image', {
+                    tool_use_id: content.tool_use_id,
+                    data: item.source.data,
+                    media_type: item.source.media_type || 'image/png',
+                  })
+                }
+              }
+            }
+          }
+        }
         break
     }
   }

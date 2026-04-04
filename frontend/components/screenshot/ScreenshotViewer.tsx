@@ -1,13 +1,14 @@
 'use client'
 
+import { useState } from 'react'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react'
 import { useScreenshotStore } from '@/store/screenshotStore'
-import clsx from 'clsx'
 
 export function ScreenshotViewer() {
   const { screenshots, selectedId } = useScreenshotStore()
   const selectedScreenshot = screenshots.find((s) => s.id === selectedId)
+  const [scale, setScale] = useState(1)
 
   if (!selectedScreenshot) {
     return (
@@ -24,8 +25,11 @@ export function ScreenshotViewer() {
         minScale={0.1}
         maxScale={5}
         centerOnInit
+        onTransformed={(_, state) => {
+          setScale(state.scale)
+        }}
       >
-        {({ zoomIn, zoomOut, resetTransform, instance }) => (
+        {({ zoomIn, zoomOut, resetTransform }) => (
           <>
             <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-gray-200">
               <span className="text-sm text-gray-600 truncate max-w-[200px]">
@@ -40,7 +44,7 @@ export function ScreenshotViewer() {
                   <ZoomOut className="w-4 h-4" />
                 </button>
                 <span className="text-sm text-gray-600 w-12 text-center">
-                  {Math.round((instance.transformState?.scale || 1) * 100)}%
+                  {Math.round(scale * 100)}%
                 </span>
                 <button
                   onClick={() => zoomIn()}
@@ -58,8 +62,8 @@ export function ScreenshotViewer() {
                 </button>
                 <button
                   onClick={() => {
-                    // フィット処理
                     resetTransform()
+                    setScale(1)
                   }}
                   className="p-1.5 hover:bg-gray-100 rounded transition-colors"
                   title="フィット"

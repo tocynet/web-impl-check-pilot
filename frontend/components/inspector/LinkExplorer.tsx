@@ -39,19 +39,24 @@ export function LinkExplorer() {
     setCrawlingStatus(true)
     setCrawlProgress({ current: 0, total: linksToProcess.length })
 
-    const urlList = linksToProcess.map((l) => l.absoluteUrl).join('\n')
+    const urlList = linksToProcess.map((l, i) => `${i + 1}. ${l.absoluteUrl}`).join('\n')
 
     sendMessage(
-      `以下のURLを順番に訪問し、それぞれスクリーンショットを撮影してください。各URLについて：
+      `以下の${linksToProcess.length}件のURLを順番に訪問し、各ページでスクリーンショット撮影、レイアウト解析、フォーム解析を実行してください。
+
+【各URLの処理手順】
 1. navigate_pageでURLを開く
 2. ページが読み込まれるのを待つ
 3. take_screenshotでスクリーンショットを撮影
-4. 次のURLに進む
+4. evaluate_scriptでレイアウト構造を解析（header, nav, main, section, article, aside, footer, div要素）
+5. evaluate_scriptでフォーム要素を解析（input, select, textarea, button）
+6. 進捗を「処理中: X/${linksToProcess.length}」の形式で報告
+7. 次のURLへ進む
 
-URL一覧：
+【URL一覧】
 ${urlList}
 
-進捗を報告しながら実行してください。`
+各URLの処理が完了したら「X/${linksToProcess.length} 完了」と報告してください。`
     )
 
     addToast('success', `${linksToProcess.length}件のリンクをクロール開始`)

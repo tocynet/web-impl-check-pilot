@@ -1,9 +1,67 @@
+// 画面（URL）単位のデータ
+export interface PageData {
+  url: string
+  title?: string
+  lastVisited: Date
+  screenshots: Screenshot[]
+  layoutNodes: LayoutNode[]
+  forms: FormData[]
+  formInputHistory: FormInputHistory[]
+}
+
 export interface Session {
   id: string
   createdAt: Date
-  targetUrl: string
-  screenshots: Screenshot[]
+  updatedAt: Date
+  name?: string
   chatHistory: ChatMessage[]
+  // URL -> PageData のマップ（JSONでは Record<string, PageData> として保存）
+  pages: Record<string, PageData>
+  // セッション全体のリンク（複数ページにまたがる）
+  links: ExtractedLink[]
+  viewport?: ViewportPreset
+}
+
+export interface ExtractedLink {
+  id: string
+  url: string
+  text: string
+  href: string
+  absoluteUrl: string
+  cssSelector: string
+  isExternal: boolean
+  screenshotId?: string
+}
+
+export interface FormInputHistory {
+  id: string
+  formId: string
+  formName?: string
+  sessionId: string
+  fields: FormInputValue[]
+  timestamp: Date
+  success: boolean
+}
+
+export interface FormInputValue {
+  fieldId: string
+  fieldName?: string
+  fieldType: string
+  cssSelector: string
+  label?: string
+  suggestedValue: string
+  actualValue?: string
+}
+
+export interface ViewportPreset {
+  id: string
+  name: string
+  width: number
+  height: number
+  deviceScaleFactor?: number
+  isMobile?: boolean
+  hasTouch?: boolean
+  category: string
 }
 
 export interface ChatMessage {

@@ -12,6 +12,7 @@ interface ChatStore {
   finalizeStreaming: () => void
   clearMessages: () => void
   setLoading: (loading: boolean) => void
+  setMessages: (messages: ChatMessage[]) => void
 }
 
 export const useChatStore = create<ChatStore>((set, get) => ({
@@ -61,5 +62,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
   setLoading: (loading) => {
     set({ isLoading: loading })
+  },
+
+  setMessages: (messages) => {
+    set({ messages, currentStreamingContent: '' })
   },
 }))

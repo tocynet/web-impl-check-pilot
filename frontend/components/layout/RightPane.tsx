@@ -1,10 +1,13 @@
 'use client'
 
-import { LayoutTree, FormInspector, LinkExplorer, ScreenshotManager, FormFiller, ViewportControl } from '@/components/inspector'
+import { LayoutTree, FormInspector, LinkExplorer, ScreenshotManager, FormFiller, ViewportControl, PageBrowser } from '@/components/inspector'
+import { SessionManager } from '@/components/session/SessionManager'
 import { useInspectorStore } from '@/store/inspectorStore'
 import { useWebSocketContext } from '@/providers'
 import { useLinkStore } from '@/store/linkStore'
-import { RefreshCw, Layout, FileText, Link2, Image, FormInput, Monitor } from 'lucide-react'
+import { useSessionStore } from '@/store/sessionStore'
+import { usePageStore } from '@/store/pageStore'
+import { RefreshCw, Layout, FileText, Link2, Image, FormInput, Monitor, History, Globe } from 'lucide-react'
 import clsx from 'clsx'
 import type { InspectorTab } from '@/types'
 
@@ -19,14 +22,20 @@ export function RightPane() {
   const { activeTab, setActiveTab, layoutNodes, forms, isLoadingLayout, isLoadingForms } = useInspectorStore()
   const { requestLayoutInspect, requestFormsInspect } = useWebSocketContext()
   const { links } = useLinkStore()
+  const { sessions } = useSessionStore()
+  const { getPageList } = usePageStore()
+
+  const pageList = getPageList()
 
   const tabs: TabConfig[] = [
+    { id: 'pages', label: 'ページ', icon: Globe, count: pageList.length },
     { id: 'layout', label: 'レイアウト', icon: Layout, count: layoutNodes.length },
     { id: 'forms', label: 'フォーム', icon: FileText, count: forms.length },
     { id: 'links', label: 'リンク', icon: Link2, count: links.length },
     { id: 'screenshots', label: 'スクショ管理', icon: Image },
     { id: 'formFill', label: 'フォーム入力', icon: FormInput },
     { id: 'viewport', label: '画面サイズ', icon: Monitor },
+    { id: 'sessions', label: 'セッション', icon: History, count: sessions.length },
   ]
 
   const handleRefresh = () => {
@@ -39,6 +48,8 @@ export function RightPane() {
 
   const renderContent = () => {
     switch (activeTab) {
+      case 'pages':
+        return <PageBrowser />
       case 'layout':
         return <LayoutTree />
       case 'forms':
@@ -51,8 +62,10 @@ export function RightPane() {
         return <FormFiller />
       case 'viewport':
         return <ViewportControl />
+      case 'sessions':
+        return <SessionManager />
       default:
-        return <LayoutTree />
+        return <PageBrowser />
     }
   }
 
