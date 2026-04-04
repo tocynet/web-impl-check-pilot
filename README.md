@@ -70,7 +70,7 @@ chrome --remote-debugging-port=9222
 #### デーモン起動（推奨）
 
 ```bash
-# デーモン起動
+# 全て起動
 ./scripts/daemon.sh start
 
 # ステータス確認
@@ -84,6 +84,12 @@ chrome --remote-debugging-port=9222
 
 # 再起動
 ./scripts/daemon.sh restart
+
+# バックエンドのみ再起動
+./scripts/daemon.sh restart backend
+
+# フロントエンドのみ再起動
+./scripts/daemon.sh restart frontend
 ```
 
 #### フォアグラウンド起動
@@ -111,9 +117,17 @@ npm run dev
 4. **画面サイズタブ**でビューポートを変更（デスクトップ/タブレット/モバイル）
 5. **セッションタブ**で作業状態を保存・復元
 
+### ステータスバー
+
+画面下部のステータスバーで処理状況を確認できます：
+- 接続状態・ブラウザ接続状態のインジケーター
+- クロール進捗表示
+- 現在のURL・最新メッセージ表示
+- クリックで展開し、チャット履歴の確認やメッセージ入力が可能
+
 ### チャット操作
 
-左ペインのチャット入力欄から自然言語で指示できます：
+ステータスバーを展開して、自然言語で指示できます：
 
 - `https://example.com に移動して`
 - `スクリーンショットを撮って`
@@ -137,15 +151,18 @@ web-impl-check-pilot/
 │   │   ├── routes/       # REST API エンドポイント
 │   │   └── services/
 │   │       ├── claudeCliService.ts   # Claude CLI 連携
+│   │       ├── taskService.ts        # タスクベースプロンプト設計
 │   │       ├── sessionService.ts     # セッション・ページデータ管理
 │   │       └── permissionService.ts  # パーミッション自動承認
 │   └── .env              # 環境変数 (PORT=4001)
 ├── frontend/             # Next.js アプリケーション
 │   ├── app/
 │   ├── components/
-│   │   ├── chat/         # チャットUI
 │   │   ├── inspector/    # リンク・ページ・フォーム表示
-│   │   └── layout/       # 左右ペインレイアウト
+│   │   └── layout/
+│   │       ├── MainContent.tsx  # メインコンテンツ（タブ切り替え）
+│   │       ├── StatusBar.tsx    # ステータスバー（折りたたみ可能）
+│   │       └── Header.tsx
 │   ├── store/            # Zustand状態管理
 │   │   ├── inspectorStore.ts
 │   │   ├── pageStore.ts  # ページベースのデータ管理
