@@ -18,7 +18,7 @@ import { permissionService } from './services/permissionService.js'
 
 dotenv.config()
 
-const PORT = process.env.PORT || 4001
+const PORT = Number(process.env.PORT) || 4001
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:4000'
 
 // 許可するオリジンのリスト
@@ -1037,12 +1037,15 @@ permissionService.on('permission_resolved', (data) => {
 })
 
 // サーバー起動
-httpServer.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`)
+const HOST = process.env.HOST || '0.0.0.0'
+const PUBLIC_HOST = process.env.PUBLIC_HOST || 'localhost'
+
+httpServer.listen(PORT, HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`)
   console.log(`Frontend URL: ${FRONTEND_URL}`)
 
   // sync_claude に Webhook を登録（起動時）
-  const webhookUrl = `http://localhost:${PORT}/api/permissions/webhook`
+  const webhookUrl = `http://${PUBLIC_HOST}:${PORT}/api/permissions/webhook`
   permissionService.registerWebhook(webhookUrl).then((success) => {
     if (success) {
       console.log(`Webhook registered: ${webhookUrl}`)

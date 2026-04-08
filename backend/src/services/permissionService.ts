@@ -100,6 +100,7 @@ class PermissionService extends EventEmitter {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          serviceName: 'web-flow-sequencer',
           url: webhookUrl,
           events: ['permission_request', 'permission_resolved'],
         }),

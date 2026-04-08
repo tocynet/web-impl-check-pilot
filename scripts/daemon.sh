@@ -31,6 +31,9 @@ NC='\033[0m' # No Color
 # 環境設定（デフォルト値）
 FRONTEND_PORT="${FRONTEND_PORT:-4000}"
 BACKEND_PORT="${BACKEND_PORT:-4001}"
+HOST="${HOST:-0.0.0.0}"
+PUBLIC_HOST="${PUBLIC_HOST:-localhost}"
+FRONTEND_URL="${FRONTEND_URL:-http://localhost:$FRONTEND_PORT}"
 
 # npmのパスを取得
 NPM_PATH=$(which npm 2>/dev/null || echo "/usr/local/bin/npm")
@@ -116,7 +119,8 @@ start_backend() {
     fi
 
     cd "$PROJECT_DIR"
-    PORT="$BACKEND_PORT" nohup "$NPM_PATH" run dev:backend \
+    PORT="$BACKEND_PORT" HOST="$HOST" PUBLIC_HOST="$PUBLIC_HOST" FRONTEND_URL="$FRONTEND_URL" \
+        nohup "$NPM_PATH" run dev:backend \
         >> "$LOG_DIR/backend.log" 2>> "$LOG_DIR/backend.error.log" &
     local pid=$!
     echo "$pid" > "$BACKEND_PID_FILE"
@@ -244,8 +248,8 @@ cmd_start() {
             start_frontend
             echo ""
             log_success "デーモン起動完了"
-            echo "  Frontend: http://localhost:$FRONTEND_PORT"
-            echo "  Backend:  http://localhost:$BACKEND_PORT"
+            echo "  Frontend: http://$PUBLIC_HOST:$FRONTEND_PORT"
+            echo "  Backend:  http://$PUBLIC_HOST:$BACKEND_PORT"
             ;;
     esac
 }
@@ -306,7 +310,7 @@ cmd_status() {
     echo -n "Frontend: "
     if is_running "$FRONTEND_PID_FILE"; then
         local pid=$(get_pid "$FRONTEND_PID_FILE")
-        echo -e "${GREEN}running${NC} (PID: $pid) - http://localhost:$FRONTEND_PORT"
+        echo -e "${GREEN}running${NC} (PID: $pid) - http://$PUBLIC_HOST:$FRONTEND_PORT"
     else
         echo -e "${RED}stopped${NC}"
     fi
@@ -315,7 +319,7 @@ cmd_status() {
     echo -n "Backend:  "
     if is_running "$BACKEND_PID_FILE"; then
         local pid=$(get_pid "$BACKEND_PID_FILE")
-        echo -e "${GREEN}running${NC} (PID: $pid) - http://localhost:$BACKEND_PORT"
+        echo -e "${GREEN}running${NC} (PID: $pid) - http://$PUBLIC_HOST:$BACKEND_PORT"
     else
         echo -e "${RED}stopped${NC}"
     fi
